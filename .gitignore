@@ -1,0 +1,7 @@
+node_modules/
+**/node_modules/
+**/.gradle/
+**/build/
+**/app/release/
+.DS_Store
+Thumbs.db

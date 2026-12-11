@@ -1,0 +1,3136 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BISTRO EXPRESS Admin — Cuisine, Menu &amp; Commandes</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="shortcut icon" type="image/png" href="./favicon.png" />
+  <link rel="icon" href="./favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icon.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            studio: {
+              bg: '#FFFFFF',
+              card: '#F5F4F0',
+              subtle: '#FAFAFA',
+              border: '#E5E5E5',
+              ink: '#111111',
+              muted: '#6B7280',
+              crimson: '#B91C1C',
+              emerald: '#15803D'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'Cairo', 'sans-serif'],
+            arabic: ['Cairo', 'Inter', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #FFFFFF;
+      color: #111111;
+      font-family: 'Inter', 'Cairo', sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    html[dir="rtl"] body {
+      font-family: 'Cairo', 'Inter', sans-serif;
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #FFFFFF; }
+    ::-webkit-scrollbar-thumb { background: #D4D4D4; }
+    ::-webkit-scrollbar-thumb:hover { background:#E05A2B; }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-view { animation: fadeSlide 0.22s ease-out forwards; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-[#FAF8F5] text-[#1A1817] min-h-screen flex flex-col selection:bg-black selection:text-white">
+
+  <!-- TOP STATUS BAR -->
+  <div class="bg-black text-white text-[11px] font-semibold tracking-[0.14em] uppercase py-1.5 px-4 flex items-center justify-between">
+    <span class="flex items-center gap-2">
+      <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+      <span data-i18n="syncStatus">BISTRO EXPRESS ADMIN • SYNC LIVE</span>
+    </span>
+    <span class="hidden sm:inline opacity-90">CUISINE &amp; GESTION</span>
+  </div>
+
+  <!-- ESPRESSO ADMIN HEADER -->
+  <header class="sticky top-0 z-40 bg-[#1A1817] text-white border-b border-white/10 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <button onclick="setActiveTab('hub')" class="flex items-center gap-2.5 text-start">
+        <img src="./icon.png" alt="BISTRO EXPRESS" class="w-8 h-8 sm:w-9 sm:h-9 shrink-0 block" style="object-fit: contain; border: none; background: transparent; box-shadow: none;" />
+        <span class="text-sm sm:text-base font-extrabold tracking-[0.14em] uppercase" id="header-brand-title">
+          <span class="text-white">BISTRO</span> <span class="text-[#F59E0B]">EXPRESS</span> <span class="text-white/75 text-xs font-semibold">ADMIN</span>
+        </span>
+      </button>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="undo-header-btn" onclick="performUndo()" disabled class="hidden px-3 py-1.5 rounded-full border border-white/30 bg-white/10 text-white text-xs font-bold uppercase tracking-wider hover:bg-[#F59E0B] hover:text-[#1A1817] transition disabled:opacity-35 disabled:cursor-not-allowed flex items-center gap-1.5">
+          <span>↩ Undo</span>
+          <span id="undo-count-badge" class="hidden text-[10px] bg-white text-[#1A1817] rounded-full px-1.5">0</span>
+        </button>
+
+        <button onclick="toggleLanguage()" class="text-xs font-bold tracking-wider uppercase px-3 py-1.5 rounded-full border border-white/25 text-white hover:border-[#F59E0B] hover:text-[#F59E0B] transition">
+          <span id="lang-toggle-label">FR / AR</span>
+        </button>
+
+        <button id="lock-header-btn" onclick="lockAdminApp()" class="hidden px-3 py-1.5 rounded-full bg-black text-white text-xs font-bold uppercase tracking-wider hover:bg-[#c94b20] transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 stroke-white" fill="none" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+          </svg>
+          <span data-i18n="lockBtn">Lock</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- NAVIGATION TABS (Visible once unlocked) -->
+    <nav id="admin-top-nav" class="hidden border-t border-[#E5E5E5] bg-[#FAFAFA]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar py-2" id="admin-tabs-container">
+        <!-- Rendered dynamically -->
+      </div>
+    </nav>
+  </header>
+
+  <!-- MAIN ADMIN VIEWPORT -->
+  <main id="admin-viewport" class="flex-1 w-full"></main>
+
+  <!-- MODAL CONTAINER (Add/Edit Product, Slip Preview) -->
+  <div id="modal-overlay" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
+    <div id="modal-content" class="bg-white border border-[#E5E5E5] w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl animate-view"></div>
+  </div>
+
+  <!-- TOAST NOTIFICATION AREA -->
+  <div id="toast-area" class="fixed bottom-5 end-5 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <script>
+    /*************************************************************************
+     * 1. FIREBASE REALTIME DATABASE + OFFLINE LOCALSTORAGE FALLBACK
+     *************************************************************************/
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyA2Vr4CYAL9y0zlIKlPo7Tnyt5epx3JyrQ",
+      authDomain: "abderrahmane-bd.firebaseapp.com",
+      databaseURL: "https://abderrahmane-bd-default-rtdb.firebaseio.com",
+      projectId: "abderrahmane-bd",
+      storageBucket: "abderrahmane-bd.firebasestorage.app",
+      messagingSenderId: "601403524823",
+      appId: "1:601403524823:web:128bcad8278be23bd6d292",
+      measurementId: "G-1SQWF90QMJ"
+    };
+
+    const KEYS = {
+      PRODUCTS: "bistro_express_products_v1",
+      ORDERS: "bistro_express_orders_v1",
+      SETTINGS: "bistro_express_settings_v1",
+      PROMO_CODES: "bistro_express_promo_codes_v1",
+      BUY_RECORDS: "bistro_express_buy_records_v1"
+    };
+
+    const KEY_TO_FIREBASE_NODE = {
+      [KEYS.PRODUCTS]: "stores/bistro_express/products",
+      [KEYS.ORDERS]: "stores/bistro_express/orders",
+      [KEYS.SETTINGS]: "stores/bistro_express/settings",
+      [KEYS.PROMO_CODES]: "stores/bistro_express/promo_codes",
+      [KEYS.BUY_RECORDS]: "stores/bistro_express/buy_records"
+    };
+
+    let firebaseDb = null;
+    function getFirebaseDb() {
+      if (firebaseDb) return firebaseDb;
+      const isConfigured =
+        typeof firebase !== "undefined" &&
+        FIREBASE_CONFIG.apiKey &&
+        !FIREBASE_CONFIG.apiKey.startsWith("YOUR_") &&
+        FIREBASE_CONFIG.databaseURL &&
+        !FIREBASE_CONFIG.databaseURL.includes("YOUR_PROJECT_ID");
+      if (!isConfigured) return null;
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        firebaseDb = firebase.database();
+        return firebaseDb;
+      } catch (err) {
+        console.warn("Firebase init fallback to offline localStorage:", err);
+        return null;
+      }
+    }
+
+    const WILAYAS_MAP = {
+      "01": "01 - Adrar", "02": "02 - Chlef", "03": "03 - Laghouat", "04": "04 - Oum El Bouaghi",
+      "05": "05 - Batna", "06": "06 - Béjaïa", "07": "07 - Biskra", "08": "08 - Béchar",
+      "09": "09 - Blida", "10": "10 - Bouira", "11": "11 - Tamanrasset", "12": "12 - Tébessa",
+      "13": "13 - Tlemcen", "14": "14 - Tiaret", "15": "15 - Tizi Ouzou", "16": "16 - Alger",
+      "17": "17 - Djelfa", "18": "18 - Jijel", "19": "19 - Sétif", "20": "20 - Saïda",
+      "21": "21 - Skikda", "22": "22 - Sidi Bel Abbès", "23": "23 - Annaba", "24": "24 - Guelma",
+      "25": "25 - Constantine", "26": "26 - Médéa", "27": "27 - Mostaganem", "28": "28 - M'Sila",
+      "29": "29 - Mascara", "30": "30 - Ouargla", "31": "31 - Oran", "32": "32 - El Bayadh",
+      "33": "33 - Illizi", "34": "34 - Bordj Bou Arreridj", "35": "35 - Boumerdès", "36": "36 - El Tarf",
+      "37": "37 - Tindouf", "38": "38 - Tissemsilt", "39": "39 - El Oued", "40": "40 - Khenchela",
+      "41": "41 - Souk Ahras", "42": "42 - Tipaza", "43": "43 - Mila", "44": "44 - Aïn Defla",
+      "45": "45 - Naâma", "46": "46 - Aïn Témouchent", "47": "47 - Ghardaïa", "48": "48 - Relizane",
+      "49": "49 - Timimoun", "50": "50 - Bordj Badji Mokhtar", "51": "51 - Ouled Djellal",
+      "52": "52 - Béni Abbès", "53": "53 - In Salah", "54": "54 - In Guezzam", "55": "55 - Touggourt",
+      "56": "56 - Djanet", "57": "57 - El M'Ghair", "58": "58 - El Meniaa"
+    };
+
+    const STUDIO_PRESET_IMAGES = [
+      { label: "Smash Burger", url: "./images/burger-signature.jpg" },
+      { label: "Crispy Burger", url: "./images/burger-crispy.jpg" },
+      { label: "Pizza Margherita", url: "./images/pizza-margherita.jpg" },
+      { label: "Pizza 4 Fromages", url: "./images/pizza-4fromages.jpg" },
+      { label: "French Tacos", url: "./images/tacos-lyonnais.jpg" },
+      { label: "Wrap Poulet", url: "./images/wrap-poulet.jpg" },
+      { label: "Entrecôte Bistro", url: "./images/plat-entrecote.jpg" },
+      { label: "Pasta Crémeuse", url: "./images/plat-pasta.jpg" },
+      { label: "Salade César", url: "./images/salade-cesar.jpg" },
+      { label: "Tiramisu", url: "./images/dessert-tiramisu.jpg" },
+      { label: "Fondant Chocolat", url: "./images/dessert-fondant.jpg" },
+      { label: "Mojito & Boissons", url: "./images/boisson-mojito.jpg" },
+      { label: "Café & Espresso", url: "./images/boisson-espresso.jpg" }
+    ];
+
+    function resolveRealJpgPath(url, fallbackUrl) {
+      const raw = String(url || "").trim();
+      if (!raw || /\.svg(\?|$)/i.test(raw) || raw.includes("image_generation_content") || raw.includes("unsplash.com") || raw.startsWith("data:image/svg")) {
+        return fallbackUrl || "./images/hero-bistro.jpg";
+      }
+      if (raw.startsWith("./images/")) return raw.replace("./images/", "./images/");
+      return raw;
+    }
+
+    const DEFAULT_SETTINGS = {
+      brandName: "BISTRO EXPRESS",
+      whatsappNumber: "213550123456",
+      supportPhone: "213550123456",
+      contactPhone: "0550 12 34 56",
+      adminPin: "123456",
+      stopDeskBaseFee: 0,
+      homeDeliveryBaseFee: 300,
+      returnPenaltyCost: 200
+    };
+
+    const DEFAULT_PRODUCTS = [
+      {
+        id: "burger-signature",
+        titleFr: "Double Smash Bistro Burger",
+        titleAr: "دبل سماش برغر بيسترو",
+        category: "Burgers",
+        tag: "BESTSELLER",
+        variantMode: "size_and_combo",
+        portionOptions: ["Solo", "Menu + Frites & Boisson"],
+        costPrice: 550,
+        price: 1150,
+        oldPrice: 1350,
+        images: ["./images/burger-signature.jpg"],
+        colors: [
+          { nameFr: "Algérienne", nameAr: "صلصة جزائرية", hex: "#E05A2B", image: "./images/burger-signature.jpg" },
+          { nameFr: "Biggy", nameAr: "بيجي برغر", hex: "#F59E0B", image: "./images/burger-signature.jpg" },
+          { nameFr: "Barbecue", nameAr: "باربكيو مدخن", hex: "#5C2D16", image: "./images/burger-signature.jpg" },
+          { nameFr: "Fromagère", nameAr: "صلصة الجبن", hex: "#FBBF24", image: "./images/burger-signature.jpg" }
+        ],
+        variants: {
+          "Algérienne|Solo": 25, "Algérienne|Menu + Frites & Boisson": 20,
+          "Biggy|Solo": 20, "Biggy|Menu + Frites & Boisson": 18,
+          "Barbecue|Solo": 15, "Barbecue|Menu + Frites & Boisson": 15,
+          "Fromagère|Solo": 18, "Fromagère|Menu + Frites & Boisson": 15
+        },
+        descFr: "Double steak smashé de bœuf frais, cheddar affiné fondant, oignons caramélisés et pain brioché toasté.",
+        descAr: "شريحتا لحم بقري طازج مشوي، جبن شيدر ذائب، بصل مكرمل وخبز بريوش محمص.",
+        detailsFr: "• 100% bœuf frais haché du jour\n• Pain brioché artisanal maison\n• Option Menu avec frites croustillantes & boisson",
+        detailsAr: "• 100% لحم بقري طازج محضر يومياً\n• خبز بريوش حرفي طازج\n• خيار المنيو مع بطاطا مقلية ومشروب"
+      },
+      {
+        id: "burger-crispy",
+        titleFr: "Crispy Chicken Truffle Burger",
+        titleAr: "برغر دجاج مقرمش بالكمأة",
+        category: "Burgers",
+        tag: "NEW",
+        variantMode: "portion_size",
+        portionOptions: ["Solo", "Menu + Frites & Boisson"],
+        costPrice: 480,
+        price: 1050,
+        oldPrice: null,
+        images: ["./images/burger-crispy.jpg"],
+        colors: [
+          { nameFr: "Standard", nameAr: "قياسي", hex: "#E05A2B", image: "./images/burger-crispy.jpg" }
+        ],
+        variants: {
+          "Standard|Solo": 24,
+          "Standard|Menu + Frites & Boisson": 20
+        },
+        descFr: "Filet de poulet mariné pané ultra-croustillant, gouda fondant, roquette fraîche et mayonnaise truffée.",
+        descAr: "فيليه دجاج متبل ومقرمش، جبن غودا ذائب، جرجير طازج ومايونيز الكمأة.",
+        detailsFr: "• Poulet fermier mariné 12h\n• Panure dorée aux épices douces\n• Servi chaud à la commande",
+        detailsAr: "• دجاج طازج متبل لمدة 12 ساعة\n• تغليفة مقرمشة بتوابل خفيفة\n• يُحضّر ساخناً عند الطلب"
+      },
+      {
+        id: "pizza-margherita",
+        titleFr: "Pizza Margherita Feu de Bois",
+        titleAr: "بيتزا مارغريتا على الحطب",
+        category: "Pizzas",
+        tag: "BESTSELLER",
+        variantMode: "portion_size",
+        portionOptions: ["Moyenne", "Grande", "XL Familiale"],
+        costPrice: 400,
+        price: 950,
+        oldPrice: null,
+        images: ["./images/pizza-margherita.jpg"],
+        colors: [
+          { nameFr: "Standard", nameAr: "قياسي", hex: "#E05A2B", image: "./images/pizza-margherita.jpg" }
+        ],
+        variants: {
+          "Standard|Moyenne": 25,
+          "Standard|Grande": 22,
+          "Standard|XL Familiale": 15
+        },
+        descFr: "Pâte maturée 48h, sauce tomate San Marzano, mozzarella fior di latte, basilic frais et huile d'olive vierge.",
+        descAr: "عجينة مخمرة 48 ساعة، صلصة طماطم إيطالية، موزاريلا طازجة، ريحان وزيت زيتون بكر.",
+        detailsFr: "• Cuisson rapide au four à pierre haute température\n• Mozzarella fondante 100% lait\n• 3 formats disponibles",
+        detailsAr: "• مخبوزة في فرن الحطب على درجة حرارة عالية\n• موزاريلا طبيعية 100%\n• متوفرة بـ 3 أحجام"
+      },
+      {
+        id: "pizza-4fromages",
+        titleFr: "Pizza Quattro Formaggi & Miel",
+        titleAr: "بيتزا أربعة أجبان بالعسل",
+        category: "Pizzas",
+        tag: "CHEF",
+        variantMode: "portion_size",
+        portionOptions: ["Moyenne", "Grande", "XL Familiale"],
+        costPrice: 600,
+        price: 1350,
+        oldPrice: 1550,
+        images: ["./images/pizza-4fromages.jpg"],
+        colors: [
+          { nameFr: "Standard", nameAr: "قياسي", hex: "#F59E0B", image: "./images/pizza-4fromages.jpg" }
+        ],
+        variants: {
+          "Standard|Moyenne": 18,
+          "Standard|Grande": 16,
+          "Standard|XL Familiale": 12
+        },
+        descFr: "Mozzarella, gorgonzola crémeux, emmental et parmesan affiné avec un filet de miel pur d'Algérie.",
+        descAr: "موزاريلا، غورغونزولا كريمي، إمنتال وبارميزان مع رشة عسل طبيعي.",
+        detailsFr: "• Base crème fraîche ou tomate au choix\n• Mélange généreux de 4 fromages\n• Finition miel doré",
+        detailsAr: "• قاعدة كريمة طازجة\n• مزيج غني من 4 أجبان\n• لمسة عسل ذهبي طبيعي"
+      },
+      {
+        id: "tacos-lyonnais",
+        titleFr: "French Tacos Gratiné Double Viande",
+        titleAr: "تاكوس فرنسي غراتيني بلحمين",
+        category: "Tacos & Wraps",
+        tag: "BESTSELLER",
+        variantMode: "size_and_combo",
+        portionOptions: ["Moyenne", "Grande", "XL Familiale"],
+        costPrice: 500,
+        price: 1100,
+        oldPrice: null,
+        images: ["./images/tacos-lyonnais.jpg"],
+        colors: [
+          { nameFr: "Algérienne", nameAr: "صلصة جزائرية", hex: "#E05A2B", image: "./images/tacos-lyonnais.jpg" },
+          { nameFr: "Fromagère", nameAr: "صلصة الجبن", hex: "#F59E0B", image: "./images/tacos-lyonnais.jpg" },
+          { nameFr: "Barbecue", nameAr: "باربكيو", hex: "#5C2D16", image: "./images/tacos-lyonnais.jpg" },
+          { nameFr: "Biggy", nameAr: "بيجي", hex: "#D97706", image: "./images/tacos-lyonnais.jpg" }
+        ],
+        variants: {
+          "Algérienne|Moyenne": 20, "Algérienne|Grande": 20, "Algérienne|XL Familiale": 12,
+          "Fromagère|Moyenne": 22, "Fromagère|Grande": 20, "Fromagère|XL Familiale": 14,
+          "Barbecue|Moyenne": 15, "Barbecue|Grande": 15, "Barbecue|XL Familiale": 10,
+          "Biggy|Moyenne": 16, "Biggy|Grande": 14, "Biggy|XL Familiale": 10
+        },
+        descFr: "Tortilla dorée pressée, poulet mariné & viande hachée, frites maison, sauce fromagère onctueuse gratinée.",
+        descAr: "تورتيلا محمصة، دجاج متبل ولحم مفروم، بطاطا مقلية وصلصة جبن غراتيني غنية.",
+        detailsFr: "• Sauce fromagère maison préparée chaque matin\n• Gratiné au cheddar & mozzarella\n• Choix de sauce signature",
+        detailsAr: "• صلصة جبن منزلية تحضر كل صباح\n• غراتيني بالشيدر والموزاريلا\n• اختيار الصلصة المفضلة"
+      },
+      {
+        id: "wrap-poulet",
+        titleFr: "Wrap Poulet Croustillant",
+        titleAr: "راب دجاج مقرمش",
+        category: "Tacos & Wraps",
+        tag: "NEW",
+        variantMode: "sauce_or_drink",
+        portionOptions: ["Standard"],
+        costPrice: 340,
+        price: 750,
+        oldPrice: null,
+        images: ["./images/wrap-poulet.jpg"],
+        colors: [
+          { nameFr: "Algérienne", nameAr: "صلصة جزائرية", hex: "#E05A2B", image: "./images/wrap-poulet.jpg" },
+          { nameFr: "Fromagère", nameAr: "صلصة الجبن", hex: "#F59E0B", image: "./images/wrap-poulet.jpg" },
+          { nameFr: "Barbecue", nameAr: "باربكيو", hex: "#5C2D16", image: "./images/wrap-poulet.jpg" },
+          { nameFr: "Biggy", nameAr: "بيجي", hex: "#D97706", image: "./images/wrap-poulet.jpg" }
+        ],
+        variants: {
+          "Algérienne|Standard": 25,
+          "Fromagère|Standard": 20,
+          "Barbecue|Standard": 18,
+          "Biggy|Standard": 18
+        },
+        descFr: "Tenders de poulet croustillants, salade croquante, tomates cerises et tortilla toastée à la plancha.",
+        descAr: "قطع دجاج مقرمشة، سلطة طازجة، طماطم كرزية وخبز تورتيلا محمص.",
+        detailsFr: "• Léger, rapide et savoureux\n• Sauces au choix sans supplément",
+        detailsAr: "• خفيف، سريع ولذيذ\n• صلصات حسب الاختيار بدون تكلفة إضافية"
+      },
+      {
+        id: "plat-entrecote",
+        titleFr: "Entrecôte Grillée & Frites Maison",
+        titleAr: "أنتريكوت مشوي مع بطاطا منزلية",
+        category: "Plats Bistro",
+        tag: "CHEF",
+        variantMode: "sauce_or_drink",
+        portionOptions: ["Standard"],
+        costPrice: 1200,
+        price: 2400,
+        oldPrice: null,
+        images: ["./images/plat-entrecote.jpg"],
+        colors: [
+          { nameFr: "Barbecue", nameAr: "صلصة باربكيو", hex: "#5C2D16", image: "./images/plat-entrecote.jpg" },
+          { nameFr: "Fromagère", nameAr: "صلصة الجبن", hex: "#F59E0B", image: "./images/plat-entrecote.jpg" },
+          { nameFr: "Algérienne", nameAr: "صلصة جزائرية", hex: "#E05A2B", image: "./images/plat-entrecote.jpg" }
+        ],
+        variants: {
+          "Barbecue|Standard": 14,
+          "Fromagère|Standard": 14,
+          "Algérienne|Standard": 12
+        },
+        descFr: "Pièce de bœuf tendre grillée au beurre aux herbes, accompagnée de frites maison dorées et salade verte.",
+        descAr: "قطعة لحم بقري طرية مشوية بالزبدة والأعشاب مع بطاطا منزلية مقرمشة وسلطة خضراء.",
+        detailsFr: "• Viande sélectionnée tendre 280g\n• Frites fraîches double cuisson\n• Beurre maître d'hôtel",
+        detailsAr: "• لحم مختار طري 280 غرام\n• بطاطا طازجة مقلية مرتين\n• زبدة الأعشاب"
+      },
+      {
+        id: "plat-pasta",
+        titleFr: "Tagliatelles Crémeuses Poulet",
+        titleAr: "تاغلياتيلي كريمي بالدجاج والفطر",
+        category: "Plats Bistro",
+        tag: "BESTSELLER",
+        variantMode: "portion_size",
+        portionOptions: ["Moyenne", "Grande"],
+        costPrice: 650,
+        price: 1450,
+        oldPrice: null,
+        images: ["./images/plat-pasta.jpg"],
+        colors: [
+          { nameFr: "Standard", nameAr: "قياسي", hex: "#F59E0B", image: "./images/plat-pasta.jpg" }
+        ],
+        variants: {
+          "Standard|Moyenne": 20,
+          "Standard|Grande": 18
+        },
+        descFr: "Pâtes fraîches nappées d'une sauce crème parmesan, émincé de poulet doré et champignons sautés.",
+        descAr: "معكرونة طازجة بصلصة الكريمة والبارميزان مع شرائح الدجاج المشوي والفطر.",
+        detailsFr: "• Crème fraîche épaisse & parmesan râpé\n• Emballage isotherme maintien chaleur",
+        detailsAr: "• كريمة طازجة وجبن بارميزان مبشور\n• تغليف حراري يحفظ السخونة"
+      },
+      {
+        id: "salade-cesar",
+        titleFr: "Salade César Croustillante",
+        titleAr: "سلطة سيزر بالدجاج المقرمش",
+        category: "Salades",
+        tag: "FRESH",
+        variantMode: "portion_size",
+        portionOptions: ["Solo", "Grande"],
+        costPrice: 380,
+        price: 850,
+        oldPrice: null,
+        images: ["./images/salade-cesar.jpg"],
+        colors: [
+          { nameFr: "Standard", nameAr: "قياسي", hex: "#16A34A", image: "./images/salade-cesar.jpg" }
+        ],
+        variants: {
+          "Standard|Solo": 22,
+          "Standard|Grande": 18
+        },
+        descFr: "Laitue romaine croquante, poulet grillé, croûtons à l'ail, copeaux de parmesan et sauce César maison.",
+        descAr: "خس طازج مقرمش، دجاج مشوي، خبز محمص بالثوم، رقائق بارميزان وصلصة سيزر منزلية.",
+        detailsFr: "• Sauce servie à part pour garder le croquant\n• Légumes frais du marché",
+        detailsAr: "• الصلصة تُقدّم جانباً للحفاظ على القرمشة\n• خضروات طازجة يومياً"
+      },
+      {
+        id: "dessert-tiramisu",
+        titleFr: "Tiramisu Classico Mascarpone",
+        titleAr: "تيراميسو كلاسيك بالماسكاربوني",
+        category: "Desserts",
+        tag: "BESTSELLER",
+        variantMode: "simple",
+        portionOptions: ["Standard"],
+        costPrice: 240,
+        price: 550,
+        oldPrice: null,
+        images: ["./images/dessert-tiramisu.jpg"],
+        colors: [
+          { nameFr: "Standard", nameAr: "قياسي", hex: "#5C2D16", image: "./images/dessert-tiramisu.jpg" }
+        ],
+        variants: { "Standard|Standard": 30 },
+        descFr: "Crème mascarpone aérienne, biscuits cuillère imbibés d'espresso arabica et cacao amer.",
+        descAr: "كريمة ماسكاربوني خفيفة مع بسكويت منقوع في الإسبريسو وكاكاو فاخر.",
+        detailsFr: "• Préparé chaque matin en cuisine\n• Portion individuelle généreuse",
+        detailsAr: "• يُحضّر كل صباح في مطبخنا\n• حصة فردية غنية"
+      },
+      {
+        id: "dessert-fondant",
+        titleFr: "Fondant Chocolat Cœur Coulant",
+        titleAr: "فوندون شوكولاتة بقلب ذائب",
+        category: "Desserts",
+        tag: "NEW",
+        variantMode: "simple",
+        portionOptions: ["Standard"],
+        costPrice: 290,
+        price: 650,
+        oldPrice: null,
+        images: ["./images/dessert-fondant.jpg"],
+        colors: [
+          { nameFr: "Standard", nameAr: "قياسي", hex: "#3B1F14", image: "./images/dessert-fondant.jpg" }
+        ],
+        variants: { "Standard|Standard": 25 },
+        descFr: "Gâteau tiède au chocolat noir 70% à cœur fondant irrésistible, idéal pour clôturer votre repas.",
+        descAr: "كيك شوكولاتة داكنة دافئ بقلب سائل لا يقاوم.",
+        detailsFr: "• Chocolat noir pâtissier 70%\n• Cuit minute à la commande",
+        detailsAr: "• شوكولاتة داكنة فاخرة 70%\n• يُخبز طازجاً عند الطلب"
+      },
+      {
+        id: "boisson-mojito",
+        titleFr: "Mojito Virgin & Boissons Fraîches",
+        titleAr: "موهيتو منعش ومشروبات باردة",
+        category: "Boissons & Café",
+        tag: "FRESH",
+        variantMode: "sauce_or_drink",
+        portionOptions: ["Standard"],
+        costPrice: 180,
+        price: 450,
+        oldPrice: null,
+        images: ["./images/boisson-mojito.jpg", "./images/boisson-espresso.jpg"],
+        colors: [
+          { nameFr: "Jus Frais", nameAr: "موهيتو / عصير طازج", hex: "#16A34A", image: "./images/boisson-mojito.jpg" },
+          { nameFr: "Coca-Cola", nameAr: "كوكا كولا", hex: "#B91C1C", image: "./images/boisson-mojito.jpg" },
+          { nameFr: "Eau Minérale", nameAr: "مياه معدنية", hex: "#0284C7", image: "./images/boisson-mojito.jpg" }
+        ],
+        variants: {
+          "Jus Frais|Standard": 35,
+          "Coca-Cola|Standard": 40,
+          "Eau Minérale|Standard": 50
+        },
+        descFr: "Boissons glacées au choix : Mojito citron-menthe fraîche, Coca-Cola bien frais ou eau minérale.",
+        descAr: "مشروبات باردة حسب اختيارك: موهيتو ليمون ونعناع طازج، كوكا كولا أو مياه معدنية.",
+        detailsFr: "• Servi bien glacé\n• 33cl / 50cl selon sélection",
+        detailsAr: "• يُقدّم بارداً جداً\n• 33 سل / 50 سل حسب الاختيار"
+      }
+    ];
+
+    const DEFAULT_ORDERS = [
+      {
+        id: "BE-4012",
+        firstName: "Yacine",
+        lastName: "Brahimi",
+        phone: "0551 22 33 44",
+        wilayaCode: "16",
+        baladiya: "Hydra",
+        deliveryType: "Domicile",
+        notes: "Sauce à part, bien chaud SVP",
+        items: [
+          { productId: "burger-signature", titleFr: "Double Smash Bistro Burger", titleAr: "دبل سماش برغر بيسترو", colorName: "Algérienne", size: "Menu + Frites & Boisson", qty: 2, price: 1150, costPrice: 550 }
+        ],
+        shippingCost: 300,
+        deliveryFee: 300,
+        totalPrice: 2600,
+        status: "En préparation",
+        buyerReceived: false,
+        createdAt: "2026-12-10 20:15"
+      }
+    ];
+
+    function readStorage(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : structuredClone(fallback);
+      } catch (e) {
+        return structuredClone(fallback);
+      }
+    }
+
+    function writeStorage(key, data) {
+      try {
+        localStorage.setItem(key, JSON.stringify(data));
+      } catch (e) {
+        console.warn("LocalStorage error:", e);
+      }
+      const fbNode = KEY_TO_FIREBASE_NODE[key];
+      const rtdb = fbNode ? getFirebaseDb() : null;
+      if (rtdb) {
+        rtdb.ref(fbNode).set(data).catch((err) => console.warn("Firebase offline write:", err));
+      }
+    }
+
+    // Seed shared localStorage keys ONLY if they do not exist yet, and merge new multi-color defaults
+    function normalizeAdminProduct(prod) {
+      const defMatch = DEFAULT_PRODUCTS.find((d) => d.id === prod.id) || DEFAULT_PRODUCTS[0];
+      const defImg = (defMatch && defMatch.images && defMatch.images[0]) || "./images/hero-bistro.jpg";
+      if (!Array.isArray(prod.images) || prod.images.length === 0) {
+        prod.images = [...defMatch.images];
+      } else {
+        prod.images = prod.images.map((u, i) => resolveRealJpgPath(u, (defMatch.images && defMatch.images[i]) || defImg));
+      }
+      if (!prod.variantMode) prod.variantMode = defMatch.variantMode || "portion_size";
+      if (!Array.isArray(prod.portionOptions) || prod.portionOptions.length === 0) {
+        prod.portionOptions = defMatch.portionOptions ? [...defMatch.portionOptions] : ["Standard"];
+      }
+      if (!Array.isArray(prod.colors) || prod.colors.length === 0) {
+        prod.colors = defMatch.colors ? JSON.parse(JSON.stringify(defMatch.colors)) : [{ nameFr: "Standard", nameAr: "قياسي", hex: "#E05A2B", image: prod.images[0] }];
+      }
+      if (!prod.colorImages || typeof prod.colorImages !== "object") prod.colorImages = {};
+      prod.colors.forEach((c, idx) => {
+        const defColorImg = (defMatch && defMatch.images && (defMatch.images[idx] || defMatch.images[0])) || defImg;
+        prod.colorImages[c.nameFr] = resolveRealJpgPath(prod.colorImages[c.nameFr] || c.image || prod.images[0], defColorImg);
+        c.image = prod.colorImages[c.nameFr];
+      });
+      return prod;
+    }
+
+    (function bootstrapAdminProducts() {
+      const existing = readStorage(KEYS.PRODUCTS, null);
+      if (!existing || !Array.isArray(existing) || existing.length === 0) {
+        writeStorage(KEYS.PRODUCTS, DEFAULT_PRODUCTS.map(normalizeAdminProduct));
+      } else {
+        const byId = new Map(existing.map((p) => [p.id, p]));
+        let changed = false;
+        for (const def of DEFAULT_PRODUCTS) {
+          if (!byId.has(def.id)) {
+            existing.push(normalizeAdminProduct(def));
+            changed = true;
+          }
+        }
+        if (changed) writeStorage(KEYS.PRODUCTS, existing.map(normalizeAdminProduct));
+      }
+      if (!localStorage.getItem(KEYS.ORDERS)) writeStorage(KEYS.ORDERS, DEFAULT_ORDERS);
+      if (!localStorage.getItem(KEYS.SETTINGS)) writeStorage(KEYS.SETTINGS, DEFAULT_SETTINGS);
+    })();
+
+    const adminState = {
+      lang: "fr",
+      unlocked: false,
+      pinInput: "",
+      activeTab: "hub", // 'hub' | 'commandeListe' | 'buyInventory' | 'productInventory' | 'outOfStock' | 'promoCodes' | 'settings'
+      products: readStorage(KEYS.PRODUCTS, DEFAULT_PRODUCTS),
+      orders: readStorage(KEYS.ORDERS, DEFAULT_ORDERS),
+      settings: readStorage(KEYS.SETTINGS, DEFAULT_SETTINGS),
+      promoCodes: readStorage(KEYS.PROMO_CODES, {
+        CODE10: { code: "CODE10", discountType: "percent", discountValue: 10, minOrder: 0, active: true, usedCount: 0 }
+      }),
+      buyRecords: readStorage(KEYS.BUY_RECORDS, []),
+      buyDateFilter: "",
+      editingBuyId: null,
+      historyStack: [],
+      selectedBuyIds: [],
+      showHiddenHistory: false
+    };
+
+    function getOrderStage(ord) {
+      if (!ord) return "pending";
+      const s = String(ord.status || "").toLowerCase();
+      if (ord.buyerReceived || s === "delivered" || s === "livrée") return "delivered";
+      if (s === "returned" || s === "rejected" || s === "annulée" || s === "cancelled") return "returned";
+      if (s === "confirmed / shipping" || s === "confirmed" || s === "confirmée" || s === "expédiée" || s === "shipped") return "confirmed";
+      return "pending";
+    }
+
+    function pushUndoSnapshot(label) {
+      adminState.historyStack.push({
+        label: label || "Action",
+        products: JSON.parse(JSON.stringify(adminState.products)),
+        orders: JSON.parse(JSON.stringify(adminState.orders))
+      });
+      if (adminState.historyStack.length > 30) {
+        adminState.historyStack.shift();
+      }
+    }
+
+    function performUndo() {
+      if (adminState.historyStack.length === 0) return;
+      const snap = adminState.historyStack.pop();
+      adminState.products = snap.products;
+      adminState.orders = snap.orders;
+      writeStorage(KEYS.PRODUCTS, adminState.products);
+      writeStorage(KEYS.ORDERS, adminState.orders);
+      syncAdminShell();
+      renderAdminViewport();
+      showToast(
+        adminState.lang === "ar"
+          ? `تم التراجع عن: ${snap.label}`
+          : `Annulé : ${snap.label}`,
+        false,
+        false
+      );
+    }
+
+    // Real-time cross-tab synchronization when App 1 creates an order or buyer clicks "Received"
+    window.addEventListener("storage", (e) => {
+      if (e.key === KEYS.PRODUCTS) {
+        adminState.products = readStorage(KEYS.PRODUCTS, DEFAULT_PRODUCTS);
+      }
+      if (e.key === KEYS.ORDERS) {
+        adminState.orders = readStorage(KEYS.ORDERS, DEFAULT_ORDERS);
+        showToast(adminState.lang === "ar" ? "تحديث مباشر من المتجر!" : "Synchronisation en direct avec App 1 !");
+      }
+      if (e.key === KEYS.SETTINGS) {
+        adminState.settings = readStorage(KEYS.SETTINGS, DEFAULT_SETTINGS);
+      }
+      syncAdminShell();
+      renderAdminViewport();
+    });
+
+    // Real-time Firebase Realtime Database sync (products/, orders/, settings/)
+    (function initFirebaseRealtimeSync() {
+      const rtdb = getFirebaseDb();
+      if (!rtdb) return;
+
+      rtdb.ref("stores/bistro_express/products").on("value", (snap) => {
+        const rawVal = snap.val();
+        const val = Array.isArray(rawVal) ? rawVal : (rawVal && typeof rawVal === "object" ? Object.values(rawVal) : null);
+        if (Array.isArray(val) && val.length > 0) {
+          const cleanList = val.filter((p) => !isLeakedMakeupProduct(p));
+          const hadMakeup = cleanList.length !== val.length;
+          const hadBadTitle = cleanList.some((p) => / \? /.test(String(p.titleFr || "")));
+          const hadBroken = hadMakeup || hadBadTitle || cleanList.some((p) =>
+            (p.images || []).some((u) => /\.svg/i.test(String(u)) || String(u).includes("image_generation_content") || String(u).includes("unsplash.com")) ||
+            Object.values(p.colorImages || {}).some((u) => /\.svg/i.test(String(u)))
+          );
+          adminState.products = (cleanList.length > 0 ? cleanList : DEFAULT_PRODUCTS).map(normalizeAdminProduct).map(sanitizeMenswearProduct);
+          try { localStorage.setItem(KEYS.PRODUCTS, JSON.stringify(adminState.products)); } catch {}
+          if (hadBroken || cleanList.length === 0) {
+            rtdb.ref("stores/bistro_express/products").set(adminState.products).catch(() => {});
+          }
+          syncAdminShell();
+          renderAdminViewport();
+        } else if (val === null) {
+          rtdb.ref("stores/bistro_express/products").set(adminState.products);
+        }
+      });
+
+      rtdb.ref("stores/bistro_express/orders").on("value", (snap) => {
+        const val = snap.val();
+        if (val && typeof val === "object") {
+          const list = [];
+          Object.entries(val).forEach(([k, ord]) => {
+            if (ord && typeof ord === "object") {
+              list.push({ ...ord, firebaseKey: k, id: ord.id || k });
+            }
+          });
+          adminState.orders = list;
+          try { localStorage.setItem(KEYS.ORDERS, JSON.stringify(adminState.orders)); } catch {}
+          syncAdminShell();
+          renderAdminViewport();
+        } else if (val === null) {
+          adminState.orders = [];
+          try { localStorage.setItem(KEYS.ORDERS, JSON.stringify([])); } catch {}
+          syncAdminShell();
+          renderAdminViewport();
+        }
+      });
+
+      rtdb.ref("stores/bistro_express/settings").on("value", (snap) => {
+        const val = snap.val();
+        if (val && typeof val === "object") {
+          adminState.settings = val;
+          try { localStorage.setItem(KEYS.SETTINGS, JSON.stringify(adminState.settings)); } catch {}
+          syncAdminShell();
+          renderAdminViewport();
+        } else if (val === null) {
+          rtdb.ref("stores/bistro_express/settings").set(adminState.settings);
+        }
+      });
+
+      rtdb.ref("stores/bistro_express/promo_codes").on("value", (snap) => {
+        const val = snap.val();
+        if (val && typeof val === "object") {
+          adminState.promoCodes = val;
+          try { localStorage.setItem(KEYS.PROMO_CODES, JSON.stringify(adminState.promoCodes)); } catch {}
+          syncAdminShell();
+          if (adminState.activeTab === "promoCodes") renderAdminViewport();
+        } else if (val === null) {
+          rtdb.ref("stores/bistro_express/promo_codes").set(adminState.promoCodes);
+        }
+      });
+
+      rtdb.ref("stores/bistro_express/buy_records").on("value", (snap) => {
+        const val = snap.val();
+        if (Array.isArray(val)) {
+          adminState.buyRecords = val;
+          try { localStorage.setItem(KEYS.BUY_RECORDS, JSON.stringify(adminState.buyRecords)); } catch {}
+          if (adminState.activeTab === "buyInventory") renderAdminViewport();
+        } else if (val && typeof val === "object") {
+          adminState.buyRecords = Object.values(val);
+          try { localStorage.setItem(KEYS.BUY_RECORDS, JSON.stringify(adminState.buyRecords)); } catch {}
+          if (adminState.activeTab === "buyInventory") renderAdminViewport();
+        }
+      });
+    })();
+
+    /*************************************************************************
+     * 2. BILINGUAL DICTIONARY (FR / AR)
+     *************************************************************************/
+    const I18N = {
+      fr: {
+        syncStatus: "APP 2 • SYNCHRONISATION EN DIRECT AVEC STOREFRONT",
+        lockBtn: "Verrouiller",
+        lockTitle: "ACCÈS ÉDITEUR PRIVÉ",
+        lockSub: "Entrez votre code PIN propriétaire à 6 chiffres",
+        lockHint: "PIN par défaut : 123456",
+        tabHub: "Admin Hub",
+        tabCommandes: "Commande Liste",
+        tabBuyInv: "Buy Inventory",
+        tabProdInv: "Product Inventory",
+        tabOutOfStock: "Out of Stock",
+        tabPromoCodes: "Promo Codes",
+        tabSettings: "Settings",
+        kpiNetProfit: "Bénéfice Net",
+        kpiGrossRev: "Chiffre d'Affaires",
+        kpiReturnRate: "Taux de Retour",
+        kpiPending: "Appels en attente",
+        kpiConfirmed: "En Livraison / Livrés",
+        kpiOutOfStock: "Ruptures de stock",
+        exportCsvBtn: "EXPORT CONFIRMED ORDERS (CSV)",
+        callBuyerBtn: "Call Buyer",
+        confirmOrderBtn: "Confirm Buyer Order",
+        copySlipBtn: "Copy Slip",
+        cancelOrderBtn: "Cancel",
+        blacklistWarning: "⚠️ PREVIOUS REJECTED ORDER / BLACKLIST WARNING",
+        receivedByBuyerLabel: "Received by the Buyer",
+        markReceivedBtn: "Received",
+        markRejectedBtn: "Rejected",
+        addNewProdBtn: "+ Add New Product",
+        editProdBtn: "Edit Product",
+        addPiecesBtn: "+ Add Pieces",
+        saveSettingsBtn: "Enregistrer les Paramètres"
+      },
+      ar: {
+        syncStatus: "تطبيق 2 • مزامنة مباشرة مع المتجر",
+        lockBtn: "قفل",
+        lockTitle: "دخول المحرر الخاص",
+        lockSub: "أدخل رمز PIN المكون من 6 أرقام",
+        lockHint: "الرمز الافتراضي : 123456",
+        tabHub: "لوحة القيادة",
+        tabCommandes: "قائمة الطلبيات",
+        tabBuyInv: "مخزون التوصيل",
+        tabProdInv: "مخزون المنتجات",
+        tabOutOfStock: "نفذ من المخزون",
+        tabPromoCodes: "أكواد الخصم",
+        tabSettings: "الإعدادات",
+        kpiNetProfit: "صافي الربح",
+        kpiGrossRev: "إجمالي المبيعات",
+        kpiReturnRate: "نسبة المرتجعات",
+        kpiPending: "طلبيات بانتظار الاتصال",
+        kpiConfirmed: "قيد التوصيل / مسلمة",
+        kpiOutOfStock: "منتجات نفذت",
+        exportCsvBtn: "تصدير CSV لشركة التوصيل",
+        callBuyerBtn: "اتصال بالزبون",
+        confirmOrderBtn: "تأكيد طلبية الزبون",
+        copySlipBtn: "نسخ الوصل",
+        cancelOrderBtn: "إلغاء",
+        blacklistWarning: "⚠️ تحذير القائمة السوداء: زبون لديه طلبية مرفوضة سابقاً",
+        receivedByBuyerLabel: "تم الاستلام من طرف المشتري",
+        markReceivedBtn: "تم الاستلام",
+        markRejectedBtn: "مرفوض",
+        addNewProdBtn: "+ إضافة منتج جديد",
+        editProdBtn: "تعديل المنتج",
+        addPiecesBtn: "+ إضافة قطع",
+        saveSettingsBtn: "حفظ الإعدادات"
+      }
+    };
+
+    function t(key) {
+      return (I18N[adminState.lang] && I18N[adminState.lang][key]) || I18N.fr[key] || key;
+    }
+
+    function formatDA(num) {
+      return `DA ${Number(num || 0).toLocaleString("en-US")}`;
+    }
+
+    function normalizePhone(ph) {
+      return String(ph || "").replace(/\D/g, "");
+    }
+
+    function getProductTotalStock(prod) {
+      return Object.values(prod.variants || {}).reduce((s, n) => s + Number(n || 0), 0);
+    }
+
+    function getVariantStock(prod, colorNameFr, size) {
+      return Number((prod.variants && prod.variants[`${colorNameFr}|${size}`]) || 0);
+    }
+
+    function getRejectedCountForPhone(phone) {
+      const target = normalizePhone(phone);
+      if (!target) return 0;
+      return adminState.orders.filter(
+        (o) => normalizePhone(o.phone) === target && o.status === "Returned"
+      ).length;
+    }
+
+    function showToast(msg, isError = false, withUndo = false) {
+      const area = document.getElementById("toast-area");
+      const el = document.createElement("div");
+      el.className = `toast-item pointer-events-auto px-4 py-3 text-xs font-medium tracking-wide shadow-lg border animate-view flex items-center justify-between gap-2 ${
+        isError ? "bg-[#B91C1C] text-white border-[#B91C1C]" : "bg-[#111111] text-white border-[#111111]"
+      }`;
+      const undoBtnHtml =
+        withUndo && adminState.historyStack.length > 0
+          ? `<button type="button" onclick="performUndo(); this.closest('.toast-item').remove();" class="px-2 py-0.5 bg-white text-[#111111] text-[10px] font-bold uppercase tracking-wider hover:opacity-85 shrink-0">↩ Undo</button>`
+          : "";
+      el.innerHTML = `<span class="flex-1">${msg}</span>${undoBtnHtml}<button type="button" onclick="this.closest('.toast-item').remove()" class="opacity-75 hover:opacity-100 shrink-0">✕</button>`;
+      area.appendChild(el);
+      setTimeout(() => el.remove(), withUndo ? 5500 : 3600);
+    }
+
+    function openModal(html) {
+      const overlay = document.getElementById("modal-overlay");
+      document.getElementById("modal-content").innerHTML = html;
+      overlay.classList.remove("hidden");
+      overlay.classList.add("flex");
+    }
+
+    function closeModal() {
+      const overlay = document.getElementById("modal-overlay");
+      overlay.classList.add("hidden");
+      overlay.classList.remove("flex");
+    }
+
+    document.getElementById("modal-overlay").addEventListener("click", (e) => {
+      if (e.target.id === "modal-overlay") closeModal();
+    });
+
+    function toggleLanguage() {
+      adminState.lang = adminState.lang === "fr" ? "ar" : "fr";
+      document.documentElement.lang = adminState.lang;
+      document.documentElement.dir = adminState.lang === "ar" ? "rtl" : "ltr";
+      syncAdminShell();
+      renderAdminViewport();
+    }
+
+    /*************************************************************************
+     * 3. 6-DIGIT PIN AUTHENTICATION & KEYBOARD SUPPORT
+     *************************************************************************/
+    function enterPinDigit(digit) {
+      if (adminState.unlocked || adminState.pinInput.length >= 6) return;
+      adminState.pinInput += String(digit);
+      updatePinDotsUI();
+
+      if (adminState.pinInput.length === 6) {
+        const expectedPin = String(adminState.settings.adminPin || "123456");
+        if (adminState.pinInput === expectedPin) {
+          adminState.unlocked = true;
+          adminState.pinInput = "";
+          showToast(adminState.lang === "ar" ? "تم فتح لوحة الإدارة" : "Portail Éditeur déverrouillé");
+          syncAdminShell();
+          renderAdminViewport();
+        } else {
+          showToast(adminState.lang === "ar" ? "رمز PIN غير صحيح" : "Code PIN incorrect", true);
+          adminState.pinInput = "";
+          setTimeout(updatePinDotsUI, 220);
+        }
+      }
+    }
+
+    function backspacePin() {
+      if (adminState.unlocked) return;
+      adminState.pinInput = adminState.pinInput.slice(0, -1);
+      updatePinDotsUI();
+    }
+
+    function updatePinDotsUI() {
+      for (let i = 0; i < 6; i++) {
+        const dot = document.getElementById(`admin-pin-dot-${i}`);
+        if (dot) {
+          dot.className =
+            i < adminState.pinInput.length
+              ? "w-3.5 h-3.5 rounded-full bg-white border border-white transition"
+              : "w-3.5 h-3.5 rounded-full border border-white/70 transition";
+        }
+      }
+    }
+
+    function lockAdminApp() {
+      adminState.unlocked = false;
+      adminState.pinInput = "";
+      syncAdminShell();
+      renderAdminViewport();
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (!adminState.unlocked) {
+        if (/^[0-9]$/.test(e.key)) enterPinDigit(e.key);
+        else if (e.key === "Backspace") backspacePin();
+      }
+    });
+
+    function setActiveTab(tab) {
+      adminState.activeTab = tab;
+      syncAdminShell();
+      renderAdminViewport();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function syncAdminShell() {
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        el.textContent = t(el.getAttribute("data-i18n"));
+      });
+
+      document.getElementById("header-brand-title").textContent = "BISTRO EXPRESS EDITOR";
+
+      const lockBtn = document.getElementById("lock-header-btn");
+      const undoBtn = document.getElementById("undo-header-btn");
+      const undoBadge = document.getElementById("undo-count-badge");
+      const topNav = document.getElementById("admin-top-nav");
+
+      if (!adminState.unlocked) {
+        lockBtn.classList.add("hidden");
+        if (undoBtn) undoBtn.classList.add("hidden");
+        topNav.classList.add("hidden");
+        return;
+      }
+
+      lockBtn.classList.remove("hidden");
+      if (undoBtn) {
+        undoBtn.classList.remove("hidden");
+        undoBtn.disabled = adminState.historyStack.length === 0;
+      }
+      if (undoBadge) {
+        if (adminState.historyStack.length > 0) {
+          undoBadge.classList.remove("hidden");
+          undoBadge.textContent = String(adminState.historyStack.length);
+        } else {
+          undoBadge.classList.add("hidden");
+        }
+      }
+      topNav.classList.remove("hidden");
+
+      const pendingCount = adminState.orders.filter((o) => {
+        const st = getOrderStage(o);
+        return st === "pending" || st === "confirmed";
+      }).length;
+      const buyInvCount = adminState.orders.filter((o) => {
+        const st = getOrderStage(o);
+        return (st === "delivered" || st === "returned") && (adminState.showHiddenHistory || !o.hiddenInHistory);
+      }).length;
+      const outOfStockCount = adminState.products.filter((p) => getProductTotalStock(p) === 0).length;
+
+      const tabs = [
+        { id: "hub", label: t("tabHub"), badge: null },
+        { id: "commandeListe", label: t("tabCommandes"), badge: pendingCount },
+        { id: "buyInventory", label: t("tabBuyInv"), badge: buyInvCount },
+        { id: "productInventory", label: t("tabProdInv"), badge: adminState.products.length },
+        { id: "outOfStock", label: t("tabOutOfStock"), badge: outOfStockCount, alert: outOfStockCount > 0 },
+        { id: "promoCodes", label: t("tabPromoCodes"), badge: Object.keys(adminState.promoCodes || {}).length },
+        { id: "settings", label: t("tabSettings"), badge: null }
+      ];
+
+      document.getElementById("admin-tabs-container").innerHTML = tabs
+        .map((tb) => {
+          const isActive = adminState.activeTab === tb.id;
+          return `
+            <button
+              onclick="setActiveTab('${tb.id}')"
+              class="px-3.5 py-2 text-xs font-semibold uppercase tracking-wider whitespace-nowrap border transition flex items-center gap-2 ${
+                isActive
+                  ? "bg-[#111111] text-white border-[#111111]"
+                  : "bg-white text-[#111111] border-[#E5E5E5] hover:border-[#111111]"
+              }"
+            >
+              <span>${tb.label}</span>
+              ${
+                tb.badge !== null
+                  ? `<span class="px-1.5 py-0.2 text-[10px] font-bold ${
+                      isActive
+                        ? "bg-white text-[#111111]"
+                        : tb.alert
+                        ? "bg-[#B91C1C] text-white"
+                        : "bg-[#F5F4F0] text-[#111111]"
+                    }">${tb.badge}</span>`
+                  : ""
+              }
+            </button>
+          `;
+        })
+        .join("");
+    }
+
+    /*************************************************************************
+     * 4. LOCK SCREEN RENDERER
+     *************************************************************************/
+    function renderPinLockScreen() {
+      return `
+        <div class="min-h-[calc(100vh-4rem)] bg-[#1A1817] text-white flex items-center justify-center px-4 py-12">
+          <div class="animate-view w-full max-w-sm text-center space-y-6">
+            <div class="space-y-3">
+              <img src="./icon.png" alt="BISTRO EXPRESS" class="w-16 h-16 mx-auto block" style="object-fit: contain; border: none; background: transparent; box-shadow: none;" />
+              <h1 class="text-lg font-extrabold uppercase tracking-[0.18em]">
+                <span class="text-white">BISTRO</span> <span class="text-[#F59E0B]">EXPRESS</span> <span class="text-white/75 text-xs">ADMIN</span>
+              </h1>
+              <p class="text-xs text-white/70">${t("lockSub")}</p>
+              <p class="text-[11px] font-medium text-white/90 bg-white/10 inline-block px-3 py-1 border border-white/20">
+                ${t("lockHint")}
+              </p>
+            </div>
+
+            <!-- 6 PIN Visual Dots -->
+            <div class="flex items-center justify-center gap-3.5 py-2">
+              ${[0, 1, 2, 3, 4, 5]
+                .map((i) => `<span id="admin-pin-dot-${i}" class="w-3.5 h-3.5 rounded-full border border-white/70 transition"></span>`)
+                .join("")}
+            </div>
+
+            <!-- Minimalist Numeric Keypad -->
+            <div class="grid grid-cols-3 gap-2.5 max-w-[260px] mx-auto">
+              ${[1, 2, 3, 4, 5, 6, 7, 8, 9]
+                .map(
+                  (num) => `
+                  <button onclick="enterPinDigit(${num})" class="h-14 border border-white/25 bg-white/5 hover:bg-white hover:text-[#111111] text-base font-semibold transition active:scale-95">
+                    ${num}
+                  </button>
+                `
+                )
+                .join("")}
+              <button onclick="adminState.pinInput=''; updatePinDotsUI();" class="h-14 border border-white/25 text-[11px] font-semibold uppercase text-white/70 hover:text-white">
+                Clear
+              </button>
+              <button onclick="enterPinDigit(0)" class="h-14 border border-white/25 bg-white/5 hover:bg-white hover:text-[#111111] text-base font-semibold transition active:scale-95">
+                0
+              </button>
+              <button onclick="backspacePin()" class="h-14 border border-white/25 text-sm font-semibold hover:bg-white/15">
+                ⌫
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * 5. SCREEN 1: ADMIN HUB (Dashboard & Net Profit / Return Rate Calculator)
+     *************************************************************************/
+    function renderAdminHub() {
+      const deliveredOrders = adminState.orders.filter((o) => getOrderStage(o) === "delivered");
+      const returnedOrders = adminState.orders.filter((o) => getOrderStage(o) === "returned");
+      const shippingOrders = adminState.orders.filter((o) => getOrderStage(o) === "confirmed");
+      const pendingOrders = adminState.orders.filter((o) => getOrderStage(o) === "pending");
+
+      const totalCompletedAndReturned = deliveredOrders.length + returnedOrders.length;
+      const returnRate =
+        totalCompletedAndReturned > 0
+          ? Math.round((returnedOrders.length / totalCompletedAndReturned) * 100)
+          : 0;
+
+      // Gross revenue (excluding pass-through delivery agency fees)
+      const grossRevenue = deliveredOrders.reduce(
+        (sum, o) => sum + (Number(o.totalPrice || 0) - Number(o.deliveryFee || 0)),
+        0
+      );
+
+      // Total COGS for delivered garments
+      const totalCogs = deliveredOrders.reduce((sum, o) => {
+        const orderCost = (o.items || []).reduce(
+          (isum, it) => isum + Number(it.costPrice || 0) * Number(it.qty || 1),
+          0
+        );
+        return sum + orderCost;
+      }, 0);
+
+      // Return shipping penalties for rejected deliveries
+      const penaltyPerReturn = Number(adminState.settings.returnPenaltyCost || 300);
+      const totalReturnPenalties = returnedOrders.length * penaltyPerReturn;
+
+      const netProfit = grossRevenue - totalCogs - totalReturnPenalties;
+      const outOfStockCount = adminState.products.filter((p) => getProductTotalStock(p) === 0).length;
+
+      return `
+        <div class="animate-view max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+          <!-- Financial & Operational KPIs -->
+          <section class="grid grid-cols-2 lg:grid-cols-6 gap-3.5">
+            <div class="bg-[#111111] text-white p-4 border border-[#111111] col-span-2 lg:col-span-2">
+              <div class="text-[10px] font-semibold uppercase tracking-[0.16em] opacity-75">${t("kpiNetProfit")}</div>
+              <div class="text-2xl sm:text-3xl font-bold mt-1.5">${formatDA(netProfit)}</div>
+              <div class="text-[11px] opacity-70 mt-1.5">
+                CA (${formatDA(grossRevenue)}) − Coût (${formatDA(totalCogs)}) − Retours (${formatDA(totalReturnPenalties)})
+              </div>
+            </div>
+
+            <div class="bg-[#FAFAFA] border border-[#E5E5E5] p-4">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">${t("kpiGrossRev")}</div>
+              <div class="text-lg sm:text-xl font-bold mt-1.5">${formatDA(grossRevenue)}</div>
+              <div class="text-[11px] text-[#15803D] font-medium mt-1">${deliveredOrders.length} colis payés</div>
+            </div>
+
+            <div class="bg-[#FAFAFA] border border-[#E5E5E5] p-4">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">${t("kpiReturnRate")}</div>
+              <div class="text-lg sm:text-xl font-bold mt-1.5 ${returnRate > 20 ? "text-[#B91C1C]" : "text-[#111111]"}">${returnRate}%</div>
+              <div class="text-[11px] text-[#6B7280] mt-1">${returnedOrders.length} rejetés / ${totalCompletedAndReturned}</div>
+            </div>
+
+            <div class="bg-[#FAFAFA] border border-[#E5E5E5] p-4">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">${t("kpiPending")}</div>
+              <div class="text-lg sm:text-xl font-bold mt-1.5">${pendingOrders.length}</div>
+              <div class="text-[11px] text-[#6B7280] mt-1">${shippingOrders.length} en livraison</div>
+            </div>
+
+            <div class="bg-[#FAFAFA] border border-[#E5E5E5] p-4">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">${t("kpiOutOfStock")}</div>
+              <div class="text-lg sm:text-xl font-bold mt-1.5 ${outOfStockCount > 0 ? "text-[#B91C1C]" : ""}">${outOfStockCount}</div>
+              <div class="text-[11px] text-[#6B7280] mt-1">0 pièce restante</div>
+            </div>
+          </section>
+
+          <!-- Quick-Action Workflow Cards -->
+          <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <button onclick="setActiveTab('commandeListe')" class="border border-[#E5E5E5] hover:border-[#111111] p-6 text-start flex items-start justify-between gap-4 transition group">
+              <div class="space-y-1.5">
+                <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#6B7280]">01 • CALL & CONFIRM</div>
+                <h2 class="text-base font-bold group-hover:underline">${t("tabCommandes")} (${pendingOrders.length})</h2>
+                <p class="text-xs text-[#6B7280]">Appeler les clients, vérifier les numéros flaggés et confirmer vers l'agence de livraison.</p>
+              </div>
+              <span class="text-xl font-light">→</span>
+            </button>
+
+            <button onclick="setActiveTab('buyInventory')" class="border border-[#E5E5E5] hover:border-[#111111] p-6 text-start flex items-start justify-between gap-4 transition group">
+              <div class="space-y-1.5">
+                <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#6B7280]">02 • DELIVERY AGENCY</div>
+                <h2 class="text-base font-bold group-hover:underline">${t("tabBuyInv")} (${shippingOrders.length + deliveredOrders.length + returnedOrders.length})</h2>
+                <p class="text-xs text-[#6B7280]">Suivre les colis expédiés, marquer Reçu / Rejeté et vérifier la coche acheteur.</p>
+              </div>
+              <span class="text-xl font-light">→</span>
+            </button>
+
+            <button onclick="setActiveTab('productInventory')" class="border border-[#E5E5E5] hover:border-[#111111] p-6 text-start flex items-start justify-between gap-4 transition group">
+              <div class="space-y-1.5">
+                <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#6B7280]">03 • CATALOG & VARIANTS</div>
+                <h2 class="text-base font-bold group-hover:underline">${t("tabProdInv")} (${adminState.products.length})</h2>
+                <p class="text-xs text-[#6B7280]">Ajouter ou modifier des vêtements, uploader des photos et gérer le stock S / M / L / XL.</p>
+              </div>
+              <span class="text-xl font-light">→</span>
+            </button>
+
+            <button onclick="setActiveTab('outOfStock')" class="border border-[#E5E5E5] hover:border-[#111111] p-6 text-start flex items-start justify-between gap-4 transition group">
+              <div class="space-y-1.5">
+                <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#B91C1C]">04 • RESTOCK ALERTS</div>
+                <h2 class="text-base font-bold group-hover:underline">${t("tabOutOfStock")} (${outOfStockCount})</h2>
+                <p class="text-xs text-[#6B7280]">Réapprovisionner rapidement les tailles ou articles épuisés sur la boutique.</p>
+              </div>
+              <span class="text-xl font-light">→</span>
+            </button>
+
+            <button onclick="setActiveTab('settings')" class="border border-[#E5E5E5] hover:border-[#111111] p-6 text-start flex items-start justify-between gap-4 transition group">
+              <div class="space-y-1.5">
+                <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#6B7280]">05 • CONFIGURATION</div>
+                <h2 class="text-base font-bold group-hover:underline">${t("tabSettings")}</h2>
+                <p class="text-xs text-[#6B7280]">Modifier WhatsApp, téléphone boutique, tarifs Stop Desk / Domicile et code PIN 6 chiffres.</p>
+              </div>
+              <span class="text-xl font-light">→</span>
+            </button>
+          </section>
+
+          <!-- Recent Activity Feed -->
+          <section class="border border-[#E5E5E5] p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-[#E5E5E5] pb-3">
+              <h3 class="text-xs font-bold uppercase tracking-widest">Activité Récente (Synchronisée avec App 1)</h3>
+              <span class="text-[11px] text-[#15803D] font-semibold">● Live Storage Connected</span>
+            </div>
+            <div class="divide-y divide-[#E5E5E5]">
+              ${adminState.orders
+                .slice(0, 5)
+                .map(
+                  (o) => `
+                  <div class="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2.5">
+                      <span class="font-bold bg-[#F5F4F0] px-2 py-0.5 border border-[#E5E5E5]">${o.id}</span>
+                      <span class="font-semibold">${o.firstName} ${o.lastName}</span>
+                      <span class="text-[#6B7280]">(${WILAYAS_MAP[o.wilayaCode] || o.wilayaCode})</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                      <span class="font-bold">${formatDA(o.totalPrice)}</span>
+                      <span class="px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        o.status === "Delivered"
+                          ? "bg-[#15803D]/10 text-[#15803D]"
+                          : o.status === "Returned"
+                          ? "bg-[#B91C1C]/10 text-[#B91C1C]"
+                          : "bg-[#F5F4F0] text-[#111111]"
+                      }">${o.status}</span>
+                    </div>
+                  </div>
+                `
+                )
+                .join("")}
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * 6. SCREEN 2: COMMANDE LISTE (Incoming Orders, Blacklist Flag, Call, Confirm, CSV)
+     *************************************************************************/
+    function renderCommandeListe() {
+      const incoming = adminState.orders.filter((o) => {
+        const st = getOrderStage(o);
+        return st === "pending" || st === "confirmed";
+      });
+
+      return `
+        <div class="animate-view max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E5] pb-4">
+            <div>
+              <h1 class="text-lg font-bold uppercase tracking-widest">${t("tabCommandes")} (${incoming.length})</h1>
+              <p class="text-xs text-[#6B7280] mt-0.5">Commandes reçues depuis App 1 (Panier ou Commande Directe)</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="exportCommandeCsv('confirmed')" class="px-4 py-2.5 bg-[#111111] text-white text-xs font-bold uppercase tracking-wider hover:opacity-85 transition">
+                ⬇ ${t("exportCsvBtn")}
+              </button>
+              <button onclick="exportCommandeCsv('all')" class="px-4 py-2.5 border border-[#111111] text-xs font-semibold uppercase tracking-wider hover:bg-[#111111] hover:text-white transition">
+                ⬇ EXPORT ALL (CSV)
+              </button>
+              <button onclick="setActiveTab('buyInventory')" class="px-4 py-2.5 border border-[#E5E5E5] text-xs font-semibold uppercase tracking-wider hover:border-[#111111] transition">
+                ${t("tabBuyInv")} →
+              </button>
+              <button type="button" onclick="setActiveTab('hub')" aria-label="Close" class="w-9 h-9 border border-[#E5E5E5] flex items-center justify-center text-sm hover:border-[#111111] transition">✕</button>
+            </div>
+          </div>
+
+          ${
+            incoming.length === 0
+              ? `<div class="border border-[#E5E5E5] p-14 text-center space-y-2">
+                  <p class="text-sm font-medium">Aucune nouvelle commande en attente d'appel.</p>
+                  <p class="text-xs text-[#6B7280]">Les nouvelles commandes passées sur App 1 apparaîtront ici instantanément.</p>
+                </div>`
+              : `<div class="space-y-4">
+                  ${incoming
+                    .map((cmd) => {
+                      const wilayaLabel = WILAYAS_MAP[cmd.wilayaCode] || cmd.wilaya || cmd.wilayaCode || "";
+                      const phoneStr = cmd.phone || "";
+                      const custName = (cmd.firstName || cmd.lastName) ? `${cmd.firstName || ""} ${cmd.lastName || ""}`.trim() : (cmd.customerName || cmd.name || "Client");
+                      const baladiyaStr = cmd.baladiya || "";
+                      const itemsArr = Array.isArray(cmd.items) ? cmd.items : Object.values(cmd.items || {});
+                      const pastRejected = getRejectedCountForPhone(phoneStr);
+                      const itemsSubtotal = Number(cmd.totalPrice || 0) - Number(cmd.shippingCost ?? cmd.deliveryFee ?? 0);
+                      const stage = getOrderStage(cmd);
+                      const isConfirmed = stage === "confirmed";
+
+                      return `
+                        <div class="border ${isConfirmed ? "border-[#111111] bg-[#FAFAFA]/60" : "border-[#E5E5E5]"} p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                          <div class="space-y-2.5 flex-1">
+                            <!-- Header Badges & Blacklist Warning -->
+                            <div class="flex flex-wrap items-center gap-2">
+                              <span class="bg-[#111111] text-white text-xs font-bold px-2.5 py-0.5">${cmd.id}</span>
+                              ${
+                                isConfirmed
+                                  ? `<span class="text-[11px] font-bold uppercase px-2.5 py-0.5 bg-[#111111] text-white">Confirmed — In Delivery</span>`
+                                  : `<span class="text-[11px] font-semibold uppercase px-2.5 py-0.5 bg-[#F5F4F0] border border-[#E5E5E5]">Pending Call</span>`
+                              }
+                              <span class="font-bold text-sm">${custName}</span>
+                              <span class="text-xs px-2.5 py-0.5 bg-[#F5F4F0] border border-[#E5E5E5]">
+                                ${wilayaLabel}${baladiyaStr ? " — " + baladiyaStr : ""} (${cmd.deliveryType === "desk" || cmd.deliveryType === "Stop-Desk" ? "Stop-Desk" : "À Domicile"})
+                              </span>
+                              ${
+                                pastRejected > 0
+                                  ? `<span class="text-[11px] font-bold px-2.5 py-0.5 bg-[#B91C1C] text-white">
+                                      ${t("blacklistWarning")} (${pastRejected})
+                                    </span>`
+                                  : ""
+                              }
+                              ${
+                                cmd.called
+                                  ? `<span class="text-[11px] font-semibold text-[#15803D]">📞 Appelé (${cmd.calledAt || "Oui"})</span>`
+                                  : ""
+                              }
+                            </div>
+
+                            <!-- Phone Number -->
+                            <div class="text-xs font-bold tracking-wide" dir="ltr">📱 ${phoneStr || "—"}</div>
+                            ${cmd.notes ? `<div class="text-xs bg-[#FEF3C7] text-[#92400E] px-3 py-1.5 rounded-lg font-medium">📝 ${cmd.notes}</div>` : ""}
+
+                            <!-- Ordered Garments (Stacked) + Breakdown -->
+                            <div class="bg-[#FAFAFA] border border-[#E5E5E5] p-3.5 text-xs space-y-2">
+                              <div class="divide-y divide-[#E5E5E5]">
+                                ${itemsArr
+                                  .map((it) => {
+                                    const pMatch = adminState.products.find((p) => p.id === it.productId);
+                                    const thumb = pMatch && pMatch.images && pMatch.images[0] ? pMatch.images[0] : "./images/hero-bistro.jpg";
+                                    return `
+                                      <div class="py-2 first:pt-0 flex items-center gap-3">
+                                        <img src="${thumb}" alt="${it.titleFr}" class="w-10 h-12 object-cover bg-[#F5F4F0] border border-[#E5E5E5] shrink-0" />
+                                        <div class="flex-1 min-w-0">
+                                          <div class="font-semibold text-[#111111] truncate">${it.titleFr || it.title || "Article"}</div>
+                                          <div class="text-[11px] text-[#6B7280]">${it.colorName || ""} / Taille <strong>${it.size || "—"}</strong> × ${it.qty || 1}</div>
+                                        </div>
+                                        <span class="font-semibold whitespace-nowrap">${formatDA((it.price || 0) * (it.qty || 1))}</span>
+                                      </div>
+                                    `;
+                                  })
+                                  .join("")}
+                              </div>
+                              <div class="pt-2 border-t border-[#E5E5E5] flex flex-wrap justify-between gap-2 text-[#6B7280]">
+                                <span>Produit: ${formatDA(itemsSubtotal)} + Livraison: ${formatDA(cmd.shippingCost ?? cmd.deliveryFee ?? 0)}</span>
+                                <span class="font-bold text-sm text-[#111111]">Total COD : ${formatDA(cmd.totalPrice)}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <!-- Action Buttons: Status Buttons / WhatsApp Confirm / Call / Confirm / Copy Slip / Cancel -->
+                          <div class="flex flex-wrap items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-1 border border-[#EAE4DC] bg-[#FAF8F5] rounded-xl p-1">
+                              ${["En attente", "En préparation", "En livraison", "Livré", "Annulée"]
+                                .map((stOpt) => {
+                                  const cur = String(cmd.status || "En attente");
+                                  const mappedCur =
+                                    cur === "Pending Confirmation" ? "En attente"
+                                    : (cur === "Confirmed / Shipping" || cur === "Confirmed" || cur === "Confirmée") ? "En préparation"
+                                    : (cur === "Expédiée") ? "En livraison"
+                                    : (cur === "Delivered" || cur === "Livrée") ? "Livré"
+                                    : (cur === "Returned" || cur === "Rejected" || cur === "Cancelled") ? "Annulée"
+                                    : cur;
+                                  const isSel = mappedCur === stOpt;
+                                  return `<button type="button" onclick="updateOrderStatus('${cmd.id}', '${stOpt}')" class="px-2.5 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition ${
+                                    isSel ? "bg-black text-white" : "bg-white text-[#1A1817] hover:bg-[#F3EFE9]"
+                                  }">${stOpt}</button>`;
+                                })
+                                .join("")}
+                            </div>
+
+                            <button
+                              type="button"
+                              onclick="openWhatsAppConfirm('${cmd.id}')"
+                              class="px-3.5 py-2.5 border border-[#111111] bg-[#111111] text-white text-xs font-bold uppercase tracking-wider hover:opacity-85 transition flex items-center gap-1.5"
+                            >
+                              <span>💬 WhatsApp Confirm</span>
+                            </button>
+
+                            ${
+                              isConfirmed
+                                ? `
+                                  <button
+                                    onclick="markDeliveryOutcome('${cmd.id}', 'Delivered')"
+                                    class="px-4 py-2.5 bg-[#15803D] text-white text-xs font-bold uppercase tracking-wider hover:opacity-90 transition"
+                                  >
+                                    ✓ Mark Delivered
+                                  </button>
+
+                                  <button
+                                    onclick="markDeliveryOutcome('${cmd.id}', 'Returned')"
+                                    class="px-4 py-2.5 border border-[#B91C1C] text-[#B91C1C] text-xs font-bold uppercase tracking-wider hover:bg-[#B91C1C] hover:text-white transition"
+                                  >
+                                    ✕ Mark Returned
+                                  </button>
+
+                                  <button
+                                    onclick="copyShippingSlip('${cmd.id}')"
+                                    class="px-3.5 py-2.5 border border-[#E5E5E5] bg-white hover:border-[#111111] text-xs font-medium"
+                                  >
+                                    📋 ${t("copySlipBtn")}
+                                  </button>
+                                `
+                                : `
+                                  <a
+                                    href="tel:${String(cmd.phone).replace(/\s+/g, "")}"
+                                    onclick="logBuyerCall('${cmd.id}')"
+                                    class="px-4 py-2.5 border border-[#111111] text-xs font-semibold uppercase tracking-wider hover:bg-[#F5F4F0] transition"
+                                  >
+                                    📞 ${t("callBuyerBtn")}
+                                  </a>
+
+                                  <button
+                                    onclick="confirmBuyerOrder('${cmd.id}')"
+                                    class="px-5 py-2.5 bg-[#111111] text-white text-xs font-bold uppercase tracking-wider hover:opacity-85 transition"
+                                  >
+                                    ✓ ${t("confirmOrderBtn")}
+                                  </button>
+
+                                  <button
+                                    onclick="copyShippingSlip('${cmd.id}')"
+                                    class="px-3.5 py-2.5 border border-[#E5E5E5] hover:border-[#111111] text-xs font-medium"
+                                  >
+                                    📋 ${t("copySlipBtn")}
+                                  </button>
+
+                                  <button
+                                    onclick="cancelPendingOrder('${cmd.id}')"
+                                    class="px-3 py-2.5 border border-[#E5E5E5] hover:border-[#B91C1C] text-[#B91C1C] text-xs font-semibold"
+                                  >
+                                    ✕ ${t("cancelOrderBtn")}
+                                  </button>
+                                `
+                            }
+                          </div>
+                        </div>
+                      `;
+                    })
+                    .join("")}
+                </div>`
+          }
+        </div>
+      `;
+    }
+
+    function logBuyerCall(orderId) {
+      const ord = adminState.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      ord.called = true;
+      ord.calledAt = new Date().toTimeString().slice(0, 5);
+      writeStorage(KEYS.ORDERS, adminState.orders);
+      showToast(`Appel enregistré pour ${ord.firstName} (${ord.calledAt})`);
+      renderAdminViewport();
+    }
+
+    function confirmBuyerOrder(orderId) {
+      const ord = adminState.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      pushUndoSnapshot(`Confirmation ${ord.id}`);
+      if (!ord.stockDeducted) {
+        (ord.items || []).forEach((it) => {
+          const prod = adminState.products.find((p) => p.id === it.productId);
+          if (prod) {
+            const key = `${it.colorName}|${it.size}`;
+            if (typeof prod.variants[key] === "number") {
+              prod.variants[key] = Math.max(0, prod.variants[key] - Number(it.qty || 1));
+            }
+          }
+        });
+        ord.stockDeducted = true;
+        writeStorage(KEYS.PRODUCTS, adminState.products);
+      }
+      ord.status = "Confirmed / Shipping";
+      ord.confirmedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
+      writeStorage(KEYS.ORDERS, adminState.orders);
+      syncAdminShell();
+      renderAdminViewport();
+      showToast(`Commande ${ord.id} confirmée — En cours de livraison`, false, true);
+    }
+
+    function cancelPendingOrder(orderId) {
+      const idx = adminState.orders.findIndex((o) => o.id === orderId);
+      if (idx === -1) return;
+      pushUndoSnapshot(`Suppression ${orderId}`);
+      const [removed] = adminState.orders.splice(idx, 1);
+      // Restore stock pieces for every item
+      (removed.items || []).forEach((it) => {
+        const prod = adminState.products.find((p) => p.id === it.productId);
+        if (prod) {
+          const key = `${it.colorName}|${it.size}`;
+          prod.variants[key] = (prod.variants[key] || 0) + Number(it.qty || 1);
+        }
+      });
+      writeStorage(KEYS.PRODUCTS, adminState.products);
+      writeStorage(KEYS.ORDERS, adminState.orders);
+      syncAdminShell();
+      showToast(`Commande ${orderId} annulée et stock restauré`, true, true);
+      renderAdminViewport();
+    }
+
+    function copyShippingSlip(orderId) {
+      const ord = adminState.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      const wLabel = WILAYAS_MAP[ord.wilayaCode] || ord.wilayaCode;
+      const itemsStr = (ord.items || [])
+        .map((it) => `${it.titleFr} (${it.colorName} / ${it.size}) x${it.qty}`)
+        .join(" + ");
+      const slipText = `${adminState.settings.brandName || "BISTRO EXPRESS"} | Réf: ${ord.id} | Client: ${ord.firstName} ${ord.lastName} | Tél: ${ord.phone} | Wilaya: ${wLabel} | Commune: ${ord.baladiya} | Mode: ${ord.deliveryType === "desk" || ord.deliveryType === "Stop-Desk" ? "STOP DESK" : "À DOMICILE"} | Articles: ${itemsStr} | Total COD: ${ord.totalPrice} DA`;
+
+      const ta = document.createElement("textarea");
+      ta.value = slipText;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast("Bordereau de livraison copié !");
+    }
+
+    function updateOrderStatus(orderId, newStatus) {
+      const ord = adminState.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      pushUndoSnapshot(`Statut ${orderId} -> ${newStatus}`);
+      ord.status = newStatus;
+      if (newStatus === "Livrée") {
+        ord.buyerReceived = true;
+      } else {
+        ord.buyerReceived = false;
+      }
+      writeStorage(KEYS.ORDERS, adminState.orders);
+      syncAdminShell();
+      renderAdminViewport();
+      showToast(`Commande ${orderId} : ${newStatus}`);
+    }
+
+    function openWhatsAppConfirm(orderId) {
+      const ord = adminState.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      let digits = String(ord.phone || "").replace(/\D/g, "");
+      if (digits.startsWith("0")) digits = "213" + digits.slice(1);
+      else if (!digits.startsWith("213")) digits = "213" + digits;
+
+      const wLabel = WILAYAS_MAP[ord.wilayaCode] || ord.wilayaCode;
+      const delivMode = ord.deliveryType === "desk" || ord.deliveryType === "Stop-Desk" ? "Stop-Desk" : "À Domicile";
+      const itemsSummary = (ord.items || [])
+        .map((it) => `${it.titleFr} (${it.colorName} / ${it.size}) x${it.qty}`)
+        .join(", ");
+
+      const msg =
+        `Bonjour ${ord.firstName} ${ord.lastName},\n` +
+        `Votre commande BISTRO EXPRESS *#${ord.id}* (${itemsSummary}) vers *${wLabel}* (${ord.baladiya} — ${delivMode}) est en cours de confirmation.\n` +
+        `Total COD : *${formatDA(ord.totalPrice)}*.\n\n` +
+        `مرحباً ${ord.firstName}، تم تسجيل طلبيتكم #${ord.id} من BISTRO EXPRESS بقيمة ${formatDA(ord.totalPrice)} (${wLabel} - ${delivMode}). يرجى تأكيد العنوان للإرسال.`;
+
+      const url = `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+      window.open(url, "_blank");
+    }
+
+    async function exportCommandeCsv(scope = "confirmed") {
+      const list =
+        scope === "all"
+          ? adminState.orders
+          : adminState.orders.filter((o) => getOrderStage(o) === "confirmed");
+      if (list.length === 0) {
+        showToast(
+          scope === "all"
+            ? "Aucune commande à exporter"
+            : "Aucune commande confirmée à exporter",
+          true
+        );
+        return;
+      }
+      const rows = [
+        [
+          "Order_ID",
+          "Date",
+          "Client_Nom",
+          "Telephone",
+          "Wilaya",
+          "Commune_Baladiya",
+          "Type_Livraison",
+          "Produits_Details",
+          "Quantite_Totale",
+          "Montant_COD_DA",
+          "Remarque"
+        ]
+      ];
+      list.forEach((o) => {
+        const wLabel = WILAYAS_MAP[o.wilayaCode] || o.wilayaCode;
+        const itemSummary = (o.items || [])
+          .map((i) => `${i.titleFr} [${i.colorName} - ${i.size}] x${i.qty}`)
+          .join(" ; ");
+        const totalQty = (o.items || []).reduce((s, i) => s + Number(i.qty || 1), 0);
+        const remarkParts = [];
+        if (o.promoCode) remarkParts.push(`Promo:${o.promoCode}`);
+        if (o.status) remarkParts.push(`Statut:${o.status}`);
+        rows.push([
+          o.id,
+          `"${String(o.createdAt || "").replace(/"/g, '""')}"`,
+          `"${String(o.firstName || "").replace(/"/g, '""')} ${String(o.lastName || "").replace(/"/g, '""')}"`,
+          o.phone,
+          `"${String(wLabel).replace(/"/g, '""')}"`,
+          `"${String(o.baladiya || "").replace(/"/g, '""')}"`,
+          o.deliveryType === "desk" || o.deliveryType === "Stop-Desk" ? "Stop-Desk" : "Domicile",
+          `"${itemSummary.replace(/"/g, '""')}"`,
+          totalQty,
+          o.totalPrice,
+          `"${remarkParts.join(" | ").replace(/"/g, '""')}"`
+        ]);
+      });
+
+      const csvText = "\uFEFF" + rows.map((r) => r.join(",")).join("\n");
+      const filename = `BLACK_CODE_${scope === "all" ? "ALL" : "CONFIRMED"}_${new Date().toISOString().slice(0, 10)}.csv`;
+
+      // 1. Mobile / Android WebView Share Sheet (WhatsApp, Files, Drive)
+      try {
+        if (navigator.share) {
+          const csvFile = new File([csvText], filename, { type: "text/csv;charset=utf-8;" });
+          if (!navigator.canShare || navigator.canShare({ files: [csvFile] })) {
+            await navigator.share({
+              files: [csvFile],
+              title: "BISTRO EXPRESS Commandes"
+            });
+            showToast("CSV prêt à partager / enregistrer !");
+            return;
+          }
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+
+      // 2. Desktop standard Blob download + Clipboard fallback
+      try {
+        const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch {}
+
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(csvText.replace(/^\uFEFF/, ""));
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = csvText.replace(/^\uFEFF/, "");
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+        }
+        showToast("CSV exporté & copié dans le presse-papiers !");
+      } catch {
+        showToast("CSV généré !");
+      }
+    }
+
+    /*************************************************************************
+     * 7. SCREEN 3: BUY INVENTORY (Completed History: Delivered & Returned Only)
+     *************************************************************************/
+    function updateBuyLineTotal() {
+      const q = Number(document.getElementById("buy-qty")?.value || 0);
+      const p = Number(document.getElementById("buy-unit-price")?.value || 0);
+      const out = document.getElementById("buy-line-total");
+      if (out) out.textContent = formatDA(q * p);
+    }
+
+    function saveBuyRecord(e) {
+      e.preventDefault();
+      const date = document.getElementById("buy-date").value || new Date().toISOString().slice(0, 10);
+      const prodSel = document.getElementById("buy-product-select").value;
+      const customName = (document.getElementById("buy-product-custom").value || "").trim();
+      const matchedProd = adminState.products.find((p) => p.id === prodSel);
+      const productName = prodSel === "__custom__" ? customName : (matchedProd ? matchedProd.titleFr : customName);
+      if (!productName) {
+        showToast("Veuillez saisir le nom de l'article", true);
+        return;
+      }
+      const supplier = (document.getElementById("buy-supplier").value || "").trim();
+      const variant = (document.getElementById("buy-variant").value || "").trim();
+      const qty = Math.max(1, Number(document.getElementById("buy-qty").value || 1));
+      const unitPrice = Math.max(0, Number(document.getElementById("buy-unit-price").value || 0));
+      const addToStock = Boolean(document.getElementById("buy-add-stock")?.checked);
+
+      const rec = {
+        id: adminState.editingBuyId || ("BUY-" + Date.now()),
+        date,
+        productId: matchedProd ? matchedProd.id : null,
+        productName,
+        supplier,
+        variant,
+        qty,
+        unitPrice,
+        lineTotal: qty * unitPrice,
+        createdAt: new Date().toISOString()
+      };
+
+      const list = Array.isArray(adminState.buyRecords) ? [...adminState.buyRecords] : [];
+      const existingIdx = list.findIndex((r) => r.id === rec.id);
+      if (existingIdx !== -1) list[existingIdx] = rec;
+      else list.unshift(rec);
+      adminState.buyRecords = list;
+      adminState.editingBuyId = null;
+      writeStorage(KEYS.BUY_RECORDS, adminState.buyRecords);
+
+      if (addToStock && matchedProd) {
+        pushUndoSnapshot("Achat stock " + productName);
+        let targetColor = (matchedProd.colors && matchedProd.colors[0] && matchedProd.colors[0].nameFr) || "Noir";
+        let targetSize = "M";
+        if (variant) {
+          const parts = variant.split(/[\/|,-]+/).map((s) => s.trim()).filter(Boolean);
+          if (parts.length >= 2) {
+            const foundColor = (matchedProd.colors || []).find((c) => c.nameFr.toLowerCase() === parts[0].toLowerCase());
+            if (foundColor) targetColor = foundColor.nameFr;
+            const upSz = parts[1].toUpperCase();
+            if (["S", "M", "L", "XL"].includes(upSz)) targetSize = upSz;
+          } else if (parts.length === 1 && ["S", "M", "L", "XL"].includes(parts[0].toUpperCase())) {
+            targetSize = parts[0].toUpperCase();
+          }
+        }
+        const key = `${targetColor}|${targetSize}`;
+        const cur = Number((matchedProd.variants && matchedProd.variants[key]) || 0);
+        const nextVal = cur + qty;
+        if (!matchedProd.variants) matchedProd.variants = {};
+        matchedProd.variants[key] = nextVal;
+        if (!matchedProd.stockByColorAndSize) matchedProd.stockByColorAndSize = {};
+        if (!matchedProd.stockByColorAndSize[targetColor]) matchedProd.stockByColorAndSize[targetColor] = { S: 0, M: 0, L: 0, XL: 0 };
+        matchedProd.stockByColorAndSize[targetColor][targetSize] = nextVal;
+        writeStorage(KEYS.PRODUCTS, adminState.products);
+      }
+
+      syncAdminShell();
+      renderAdminViewport();
+      showToast("Achat enregistré !");
+    }
+
+    function editBuyRecord(id) {
+      adminState.editingBuyId = id;
+      renderAdminViewport();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function deleteBuyRecord(id) {
+      adminState.buyRecords = (adminState.buyRecords || []).filter((r) => r.id !== id);
+      writeStorage(KEYS.BUY_RECORDS, adminState.buyRecords);
+      renderAdminViewport();
+      showToast("Achat supprimé");
+    }
+
+    function renderBuyInventory() {
+      const allBuys = Array.isArray(adminState.buyRecords) ? adminState.buyRecords : [];
+      const grandTotalDA = allBuys.reduce((s, r) => s + Number(r.lineTotal || 0), 0);
+      const grandTotalUnits = allBuys.reduce((s, r) => s + Number(r.qty || 0), 0);
+      const filteredBuys = adminState.buyDateFilter
+        ? allBuys.filter((r) => r.date === adminState.buyDateFilter)
+        : allBuys;
+      const filteredDA = filteredBuys.reduce((s, r) => s + Number(r.lineTotal || 0), 0);
+
+      const groupedByDay = {};
+      filteredBuys.forEach((r) => {
+        const d = r.date || "Sans date";
+        if (!groupedByDay[d]) groupedByDay[d] = [];
+        groupedByDay[d].push(r);
+      });
+      const sortedDays = Object.keys(groupedByDay).sort((a, b) => b.localeCompare(a));
+      const editingRec = adminState.editingBuyId ? allBuys.find((r) => r.id === adminState.editingBuyId) : null;
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      const buySectionHtml = `
+        <div class="space-y-6 pb-8 border-b border-[#E5E5E5]">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold uppercase tracking-widest">BUY INVENTORY / ACHATS STOCK (${allBuys.length})</h2>
+              <p class="text-xs text-[#6B7280] mt-0.5">Journal quotidien des achats fournisseurs & total cumulé (stores/bistro_express/buy_records)</p>
+            </div>
+          </div>
+
+          <!-- Grand Total Cumulative KPI Card -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="p-5 bg-[#111111] text-white border border-[#111111]">
+              <div class="text-[10px] font-bold uppercase tracking-[0.18em] opacity-75">Total Cumulé des Achats (All Days)</div>
+              <div class="text-2xl font-bold mt-2">${formatDA(grandTotalDA)}</div>
+            </div>
+            <div class="p-5 bg-[#F5F4F0] text-[#111111] border border-[#E5E5E5]">
+              <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#6B7280]">Total Units Purchased</div>
+              <div class="text-2xl font-bold mt-2">${grandTotalUnits} pcs</div>
+            </div>
+            <div class="p-5 bg-white text-[#111111] border border-[#E5E5E5]">
+              <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#6B7280]">${adminState.buyDateFilter ? "Total Filtre (" + adminState.buyDateFilter + ")" : "Jours enregistrés"}</div>
+              <div class="text-2xl font-bold mt-2">${adminState.buyDateFilter ? formatDA(filteredDA) : sortedDays.length + " jours"}</div>
+            </div>
+          </div>
+
+          <!-- Record New Stock Purchase Form -->
+          <form onsubmit="saveBuyRecord(event)" class="bg-[#FAFAFA] border border-[#E5E5E5] p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-widest">${editingRec ? "Modifier l'achat" : "Enregistrer un Nouvel Achat Stock"}</h3>
+              ${editingRec ? '<button type="button" onclick="adminState.editingBuyId=null; renderAdminViewport();" class="text-xs underline">Annuler</button>' : ""}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1">Date</label>
+                <input id="buy-date" type="date" required value="${editingRec ? editingRec.date : todayStr}" class="w-full bg-white border border-[#E5E5E5] px-3 py-2 text-xs focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1">Produit / Article</label>
+                <select id="buy-product-select" class="w-full bg-white border border-[#E5E5E5] px-3 py-2 text-xs focus:outline-none">
+                  ${adminState.products.map((p) => `<option value="${p.id}" ${editingRec && editingRec.productId === p.id ? "selected" : ""}>${p.titleFr}</option>`).join("")}
+                  <option value="__custom__" ${editingRec && !editingRec.productId ? "selected" : ""}>Autre / Personnalisé</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1">Nom personnalisé (si Autre)</label>
+                <input id="buy-product-custom" type="text" value="${editingRec && !editingRec.productId ? editingRec.productName : ""}" placeholder="Ex: Tissu Coton 260g" class="w-full bg-white border border-[#E5E5E5] px-3 py-2 text-xs focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1">Fournisseur (optionnel)</label>
+                <input id="buy-supplier" type="text" value="${editingRec ? (editingRec.supplier || "") : ""}" placeholder="Ex: Atelier Alger" class="w-full bg-white border border-[#E5E5E5] px-3 py-2 text-xs focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1">Couleur & Taille (opt.)</label>
+                <input id="buy-variant" type="text" value="${editingRec ? (editingRec.variant || "") : ""}" placeholder="Ex: Noir / L" class="w-full bg-white border border-[#E5E5E5] px-3 py-2 text-xs focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1">Quantité achetée</label>
+                <input id="buy-qty" type="number" min="1" required value="${editingRec ? editingRec.qty : 10}" oninput="updateBuyLineTotal()" class="w-full bg-white border border-[#E5E5E5] px-3 py-2 text-xs focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1">Prix Unitaire (DA)</label>
+                <input id="buy-unit-price" type="number" min="0" required value="${editingRec ? editingRec.unitPrice : 1500}" oninput="updateBuyLineTotal()" class="w-full bg-white border border-[#E5E5E5] px-3 py-2 text-xs focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <label class="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                <input id="buy-add-stock" type="checkbox" ${editingRec ? "" : "checked"} class="w-4 h-4 accent-[#111111]" />
+                <span>Add bought quantity to product stock</span>
+              </label>
+              <div class="flex items-center gap-4">
+                <div class="text-xs font-bold">Total Ligne : <span id="buy-line-total">${formatDA(editingRec ? editingRec.lineTotal : 15000)}</span></div>
+                <button type="submit" class="px-6 py-2.5 bg-[#111111] text-white text-xs font-bold uppercase tracking-widest hover:opacity-90 transition">
+                  ${editingRec ? "Mettre à jour" : "+ Enregistrer Achat"}
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <!-- Date Filter + Grouped By Day List -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <label class="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">Filtrer par jour :</label>
+              <input id="buy-date-filter" type="date" value="${adminState.buyDateFilter || ""}" onchange="adminState.buyDateFilter=this.value; renderAdminViewport();" class="border border-[#E5E5E5] px-3 py-1.5 text-xs bg-white" />
+              ${adminState.buyDateFilter ? '<button type="button" onclick="adminState.buyDateFilter=\'\'; renderAdminViewport();" class="px-2.5 py-1.5 border border-[#E5E5E5] text-xs">Tout afficher</button>' : ""}
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            ${
+              sortedDays.length === 0
+                ? '<div class="border border-[#E5E5E5] p-8 text-center text-xs text-[#6B7280]">Aucun achat enregistré pour le moment.</div>'
+                : sortedDays.map((day) => {
+                    const dayItems = groupedByDay[day];
+                    const dayDA = dayItems.reduce((s, r) => s + Number(r.lineTotal || 0), 0);
+                    const dayUnits = dayItems.reduce((s, r) => s + Number(r.qty || 0), 0);
+                    return `
+                      <div class="border border-[#E5E5E5] bg-white">
+                        <div class="px-4 py-3 bg-[#F5F4F0] border-b border-[#E5E5E5] flex flex-wrap items-center justify-between gap-2">
+                          <span class="text-xs font-bold uppercase tracking-widest">${day}</span>
+                          <div class="flex items-center gap-4 text-xs font-bold">
+                            <span class="text-[#6B7280]">${dayUnits} pcs</span>
+                            <span>${formatDA(dayDA)}</span>
+                          </div>
+                        </div>
+                        <div class="divide-y divide-[#E5E5E5]">
+                          ${dayItems.map((r) => `
+                            <div class="p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                              <div class="space-y-0.5">
+                                <div class="font-bold text-[#111111]">${r.productName} ${r.variant ? `<span class="text-[#6B7280] font-normal">(${r.variant})</span>` : ""}</div>
+                                <div class="text-[11px] text-[#6B7280]">${r.supplier ? r.supplier + " • " : ""}${r.qty} × ${formatDA(r.unitPrice)}</div>
+                              </div>
+                              <div class="flex items-center gap-3">
+                                <span class="font-bold">${formatDA(r.lineTotal)}</span>
+                                <button type="button" onclick="editBuyRecord('${r.id}')" class="px-2.5 py-1 border border-[#E5E5E5] hover:border-[#111111] text-[10px] font-semibold uppercase">Edit</button>
+                                <button type="button" onclick="deleteBuyRecord('${r.id}')" class="px-2.5 py-1 border border-[#E5E5E5] text-[#B91C1C] hover:border-[#B91C1C] text-[10px] font-semibold uppercase">✕</button>
+                              </div>
+                            </div>
+                          `).join("")}
+                        </div>
+                      </div>
+                    `;
+                  }).join("")
+            }
+          </div>
+        </div>
+      `;
+
+      const completedAll = adminState.orders.filter((o) => {
+        const st = getOrderStage(o);
+        return st === "delivered" || st === "returned";
+      });
+
+      const deliveredList = completedAll.filter((o) => getOrderStage(o) === "delivered");
+      const returnedList = completedAll.filter((o) => getOrderStage(o) === "returned");
+
+      const deliveredRevenue = deliveredList.reduce((s, o) => s + Number(o.totalPrice || 0), 0);
+      const returnedValue = returnedList.reduce((s, o) => s + Number(o.totalPrice || 0), 0);
+
+      const hiddenCount = completedAll.filter((o) => o.hiddenInHistory).length;
+      const visibleOrders = completedAll.filter((o) => adminState.showHiddenHistory || !o.hiddenInHistory);
+
+      const allSelected =
+        visibleOrders.length > 0 && visibleOrders.every((o) => adminState.selectedBuyIds.includes(o.id));
+      const selectedCount = adminState.selectedBuyIds.filter((id) =>
+        visibleOrders.some((o) => o.id === id)
+      ).length;
+
+      return `
+        <div class="animate-view max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+          ${buySectionHtml}
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E5] pb-4">
+            <div>
+              <h1 class="text-lg font-bold uppercase tracking-widest">${t("tabBuyInv")} (${visibleOrders.length})</h1>
+              <p class="text-xs text-[#6B7280] mt-0.5">Historique des commandes terminées (Livrées & Retournées) — Synchronisé avec App 1</p>
+            </div>
+            <button type="button" onclick="setActiveTab('hub')" aria-label="Close" class="w-9 h-9 border border-[#E5E5E5] flex items-center justify-center text-sm hover:border-[#111111] transition">✕</button>
+          </div>
+
+          <!-- Two Prominent Summary Stat Cards: Total Delivered (Green) & Total Returned (Red) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="p-5 border" style="background-color:#ECFDF5; color:#065F46; border-color:#065F46;">
+              <div class="text-[11px] font-bold uppercase tracking-[0.16em] opacity-80">Total Delivered</div>
+              <div class="mt-2 flex items-baseline justify-between gap-2">
+                <span class="text-2xl font-bold">${deliveredList.length} ${deliveredList.length === 1 ? "Order" : "Orders"}</span>
+                <span class="text-lg font-bold">${formatDA(deliveredRevenue)}</span>
+              </div>
+            </div>
+
+            <div class="p-5 border" style="background-color:#FEF2F2; color:#991B1B; border-color:#991B1B;">
+              <div class="text-[11px] font-bold uppercase tracking-[0.16em] opacity-80">Total Returned</div>
+              <div class="mt-2 flex items-baseline justify-between gap-2">
+                <span class="text-2xl font-bold">${returnedList.length} ${returnedList.length === 1 ? "Order" : "Orders"}</span>
+                <span class="text-lg font-bold">${formatDA(returnedValue)}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bulk Selection Toolbar -->
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-[#FAFAFA] border border-[#E5E5E5] px-4 py-3">
+            <label class="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+              <input type="checkbox" ${allSelected ? "checked" : ""} onchange="toggleBuySelectAll(this.checked)" class="w-4 h-4 accent-[#111111]" />
+              <span>Select All (${selectedCount}/${visibleOrders.length})</span>
+            </label>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onclick="toggleShowHiddenHistory()"
+                class="px-3 py-1.5 border border-[#E5E5E5] bg-white text-[11px] font-semibold uppercase tracking-wider hover:border-[#111111] transition"
+              >
+                ${adminState.showHiddenHistory ? "Hide Hidden" : `Show Hidden (${hiddenCount})`}
+              </button>
+
+              <button
+                type="button"
+                onclick="hideSelectedBuyOrders()"
+                ${selectedCount === 0 ? "disabled" : ""}
+                class="px-3.5 py-1.5 border border-[#111111] bg-white text-[#111111] text-[11px] font-semibold uppercase tracking-wider hover:bg-[#111111] hover:text-white transition disabled:opacity-40"
+              >
+                Hide Selected
+              </button>
+
+              <button
+                type="button"
+                onclick="deleteSelectedBuyOrders()"
+                ${selectedCount === 0 ? "disabled" : ""}
+                class="px-3.5 py-1.5 border border-[#B91C1C] bg-white text-[#B91C1C] text-[11px] font-bold uppercase tracking-wider hover:bg-[#B91C1C] hover:text-white transition disabled:opacity-40"
+              >
+                Delete Selected
+              </button>
+            </div>
+          </div>
+
+          ${
+            visibleOrders.length === 0
+              ? `<div class="border border-[#E5E5E5] p-14 text-center text-xs text-[#6B7280]">
+                  Aucune commande livrée ou retournée dans l'historique.
+                </div>`
+              : `<div class="space-y-4">
+                  ${visibleOrders
+                    .map((ord) => {
+                      const wilayaLabel = WILAYAS_MAP[ord.wilayaCode] || ord.wilayaCode;
+                      const stage = getOrderStage(ord);
+                      const isDelivered = stage === "delivered";
+                      const isSelected = adminState.selectedBuyIds.includes(ord.id);
+
+                      return `
+                        <div class="border ${isSelected ? "border-[#111111]" : "border-[#E5E5E5]"} p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5 ${ord.hiddenInHistory ? "opacity-60" : ""}">
+                          <div class="flex items-start gap-3.5 flex-1">
+                            <input
+                              type="checkbox"
+                              data-key="${ord.firebaseKey || ""}"
+                              data-order-id="${ord.id}"
+                              ${isSelected ? "checked" : ""}
+                              onchange="toggleBuySelection('${ord.id}')"
+                              class="w-4 h-4 mt-1 accent-[#111111] shrink-0 cursor-pointer"
+                            />
+                            <div class="space-y-2 flex-1 min-w-0">
+                              <div class="flex flex-wrap items-center gap-2.5">
+                                <span class="bg-[#111111] text-white text-xs font-bold px-2.5 py-0.5">${ord.id}</span>
+                                <span class="font-bold text-sm">${ord.firstName} ${ord.lastName}</span>
+                                <span class="text-xs text-[#6B7280]">${wilayaLabel} (${ord.baladiya})</span>
+                                <span class="text-xs font-semibold" dir="ltr">• ${ord.phone}</span>
+                                ${ord.hiddenInHistory ? `<span class="text-[10px] uppercase px-2 py-0.5 bg-[#F5F4F0] border border-[#E5E5E5]">Hidden</span>` : ""}
+                              </div>
+
+                              <div class="bg-[#FAFAFA] border border-[#E5E5E5] p-3 text-xs space-y-2">
+                                <div class="divide-y divide-[#E5E5E5]">
+                                  ${(ord.items || [])
+                                    .map((i) => {
+                                      const pMatch = adminState.products.find((p) => p.id === i.productId);
+                                      const thumb = pMatch && pMatch.images && pMatch.images[0] ? pMatch.images[0] : "./images/hero-bistro.jpg";
+                                      return `
+                                        <div class="py-1.5 first:pt-0 flex items-center gap-2.5">
+                                          <img src="${thumb}" alt="${i.titleFr}" class="w-9 h-11 object-cover bg-[#F5F4F0] border border-[#E5E5E5] shrink-0" />
+                                          <div class="flex-1 min-w-0">
+                                            <div class="font-semibold text-[#111111] truncate">${i.titleFr}</div>
+                                            <div class="text-[11px] text-[#6B7280]">${i.colorName} / ${i.size} × ${i.qty}</div>
+                                          </div>
+                                          <span class="font-semibold whitespace-nowrap">${formatDA((i.price || 0) * (i.qty || 1))}</span>
+                                        </div>
+                                      `;
+                                    })
+                                    .join("")}
+                                </div>
+                                <div class="pt-1.5 border-t border-[#E5E5E5] flex justify-between font-bold text-[#111111]">
+                                  <span>Total COD</span>
+                                  <span>${formatDA(ord.totalPrice)}</span>
+                                </div>
+                              </div>
+
+                              <div class="pt-1 flex flex-wrap items-center gap-2.5">
+                                <span class="text-[11px] font-bold uppercase px-2.5 py-1 ${
+                                  isDelivered ? "bg-[#15803D] text-white" : "bg-[#B91C1C] text-white"
+                                }">
+                                  ${isDelivered ? "Delivered" : "Returned"}
+                                </span>
+                                ${
+                                  ord.buyerReceived
+                                    ? `<span class="text-xs font-semibold text-[#15803D]">☑ ${t("receivedByBuyerLabel")}</span>`
+                                    : ""
+                                }
+                              </div>
+                            </div>
+                          </div>
+
+                          <div class="flex items-center gap-2.5">
+                            ${
+                              !isDelivered
+                                ? `<button onclick="markDeliveryOutcome('${ord.id}', 'Delivered')" class="px-4 py-2.5 text-xs font-bold uppercase tracking-wider border border-[#15803D] text-[#15803D] hover:bg-[#15803D] hover:text-white transition">✓ ${t("markReceivedBtn")}</button>`
+                                : `<button onclick="markDeliveryOutcome('${ord.id}', 'Returned')" class="px-4 py-2.5 text-xs font-bold uppercase tracking-wider border border-[#B91C1C] text-[#B91C1C] hover:bg-[#B91C1C] hover:text-white transition">✕ ${t("markRejectedBtn")}</button>`
+                            }
+                          </div>
+                        </div>
+                      `;
+                    })
+                    .join("")}
+                </div>`
+          }
+        </div>
+      `;
+    }
+
+    function toggleBuySelectAll(checked) {
+      const visible = adminState.orders.filter((o) => {
+        const st = getOrderStage(o);
+        return (st === "delivered" || st === "returned") && (adminState.showHiddenHistory || !o.hiddenInHistory);
+      });
+      adminState.selectedBuyIds = checked ? visible.map((o) => o.id) : [];
+      renderAdminViewport();
+    }
+
+    function toggleBuySelection(orderId) {
+      const idx = adminState.selectedBuyIds.indexOf(orderId);
+      if (idx === -1) adminState.selectedBuyIds.push(orderId);
+      else adminState.selectedBuyIds.splice(idx, 1);
+      renderAdminViewport();
+    }
+
+    function toggleShowHiddenHistory() {
+      adminState.showHiddenHistory = !adminState.showHiddenHistory;
+      syncAdminShell();
+      renderAdminViewport();
+    }
+
+    function hideSelectedBuyOrders() {
+      if (adminState.selectedBuyIds.length === 0) return;
+      pushUndoSnapshot(`Masquer ${adminState.selectedBuyIds.length} commande(s)`);
+      const selectedSet = new Set(adminState.selectedBuyIds);
+      const rtdb = getFirebaseDb();
+      adminState.orders.forEach((o) => {
+        if (selectedSet.has(o.id)) {
+          o.hiddenInHistory = !o.hiddenInHistory;
+          if (rtdb && o.firebaseKey) {
+            rtdb.ref(`stores/bistro_express/orders/${o.firebaseKey}/hiddenInHistory`).set(o.hiddenInHistory).catch(() => {});
+          }
+        }
+      });
+      adminState.selectedBuyIds = [];
+      try { localStorage.setItem(KEYS.ORDERS, JSON.stringify(adminState.orders)); } catch {}
+      writeStorage(KEYS.ORDERS, adminState.orders);
+      syncAdminShell();
+      renderAdminViewport();
+      showToast("Historique mis à jour", false, true);
+    }
+
+    function deleteSelectedBuyOrders() {
+      if (adminState.selectedBuyIds.length === 0) return;
+      const count = adminState.selectedBuyIds.length;
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between border-b border-[#E5E5E5] pb-3">
+            <h3 class="text-xs sm:text-sm font-bold uppercase tracking-widest text-[#B91C1C]">CONFIRMER LA SUPPRESSION</h3>
+            <button type="button" onclick="closeModal()" class="w-8 h-8 border border-[#E5E5E5] flex items-center justify-center text-sm">✕</button>
+          </div>
+          <p class="text-xs text-[#111111] font-medium">Supprimer définitivement ${count} commande(s) sélectionnée(s) ?</p>
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <button type="button" onclick="closeModal()" class="py-2.5 border border-[#E5E5E5] text-xs font-bold uppercase tracking-wider hover:border-[#111111] transition">
+              ANNULER
+            </button>
+            <button type="button" onclick="confirmDeleteSelectedBuyOrders()" class="py-2.5 bg-[#B91C1C] text-white text-xs font-bold uppercase tracking-wider hover:opacity-90 transition">
+              CONFIRMER LA SUPPRESSION
+            </button>
+          </div>
+        </div>
+      `);
+    }
+
+    async function confirmDeleteSelectedBuyOrders() {
+      if (adminState.selectedBuyIds.length === 0) {
+        closeModal();
+        return;
+      }
+      const selectedSet = new Set(adminState.selectedBuyIds);
+      const victims = adminState.orders.filter((o) => selectedSet.has(o.id));
+      pushUndoSnapshot(`Suppression ${victims.length} commande(s)`);
+
+      // Remove immediately from local memory & localStorage
+      adminState.orders = adminState.orders.filter((o) => !selectedSet.has(o.id));
+      adminState.selectedBuyIds = [];
+      try { localStorage.setItem(KEYS.ORDERS, JSON.stringify(adminState.orders)); } catch {}
+      closeModal();
+      syncAdminShell();
+      renderAdminViewport();
+
+      // Remove exact Firebase keys + sync remaining orders
+      const rtdb = getFirebaseDb();
+      if (rtdb) {
+        for (const o of victims) {
+          if (o.firebaseKey) {
+            await rtdb.ref(`stores/bistro_express/orders/${o.firebaseKey}`).remove().catch(() => {});
+          }
+          if (o.id && o.id !== o.firebaseKey) {
+            await rtdb.ref(`stores/bistro_express/orders/${o.id}`).remove().catch(() => {});
+          }
+        }
+        await rtdb.ref("stores/bistro_express/orders").set(adminState.orders).catch(() => {});
+      }
+
+      showToast("Commandes supprimées avec succès", false, true);
+    }
+
+    function toggleBuyerReceiptCheck(orderId) {
+      const ord = adminState.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      pushUndoSnapshot(`Réception ${ord.id}`);
+      ord.buyerReceived = !ord.buyerReceived;
+      if (ord.buyerReceived) ord.status = "Delivered";
+      writeStorage(KEYS.ORDERS, adminState.orders);
+      syncAdminShell();
+      renderAdminViewport();
+      showToast(`Statut de ${ord.id} mis à jour`, false, true);
+    }
+
+    function markDeliveryOutcome(orderId, outcome) {
+      const ord = adminState.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      pushUndoSnapshot(`${outcome === "Delivered" ? "Reçu" : "Rejeté"} ${ord.id}`);
+
+      if (outcome === "Returned" && ord.status !== "Returned") {
+        // Restore returned stock pieces & flag phone number on blacklist
+        (ord.items || []).forEach((it) => {
+          const prod = adminState.products.find((p) => p.id === it.productId);
+          if (prod) {
+            const key = `${it.colorName}|${it.size}`;
+            prod.variants[key] = (prod.variants[key] || 0) + Number(it.qty || 1);
+          }
+        });
+        ord.buyerReceived = false;
+        ord.stockDeducted = false;
+        writeStorage(KEYS.PRODUCTS, adminState.products);
+        showToast(`Colis ${ord.id} rejeté — Stock restauré & numéro ajouté à la Blacklist`, true, true);
+      } else if (outcome === "Delivered") {
+        ord.buyerReceived = true;
+        showToast(`Colis ${ord.id} marqué Reçu & ajouté au bénéfice net ✓`, false, true);
+      }
+
+      ord.status = outcome;
+      writeStorage(KEYS.ORDERS, adminState.orders);
+      syncAdminShell();
+      renderAdminViewport();
+    }
+
+    /*************************************************************************
+     * 8. SCREEN 4: PRODUCT INVENTORY (+ Add New Product & Edit Product + Photo Upload)
+     *************************************************************************/
+    function renderProductInventory() {
+      return `
+        <div class="animate-view max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E5] pb-4">
+            <div>
+              <h1 class="text-lg font-bold uppercase tracking-widest">${t("tabProdInv")} (${adminState.products.length})</h1>
+              <p class="text-xs text-[#6B7280] mt-0.5">Gestion des articles, prix, coûts COGS, photos et stock par taille</p>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button onclick="openProductFormModal(null)" class="px-5 py-2.5 bg-[#111111] text-white text-xs font-bold uppercase tracking-wider hover:opacity-85 transition">
+                ${t("addNewProdBtn")}
+              </button>
+              <button type="button" onclick="setActiveTab('hub')" aria-label="Close" class="w-9 h-9 border border-[#E5E5E5] flex items-center justify-center text-sm hover:border-[#111111] transition">✕</button>
+            </div>
+          </div>
+
+          <div class="space-y-3.5">
+            ${adminState.products
+              .map((prod) => {
+                const totalStock = getProductTotalStock(prod);
+                return `
+                  <div class="border border-[#E5E5E5] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div class="flex items-start sm:items-center gap-4">
+                      <img
+                        src="${prod.images[0]}"
+                        alt="${prod.titleFr}"
+                        class="w-16 h-20 object-cover bg-[#F5F4F0] border border-[#E5E5E5] shrink-0"
+                      />
+                      <div class="space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <h3 class="text-sm font-bold">${prod.titleFr}</h3>
+                          <span class="text-[10px] font-semibold uppercase px-2 py-0.5 bg-[#F5F4F0] border border-[#E5E5E5]">${prod.category}</span>
+                          ${prod.tag ? `<span class="text-[10px] font-bold uppercase px-2 py-0.5 bg-[#111111] text-white">${prod.tag}</span>` : ""}
+                        </div>
+                        <div class="text-xs text-[#6B7280]">${prod.titleAr}</div>
+                        <div class="text-xs pt-0.5 flex flex-wrap gap-3">
+                          <span>Prix: <strong class="text-[#111111]">${formatDA(prod.price)}</strong></span>
+                          ${prod.oldPrice ? `<span class="line-through text-[#6B7280]">${formatDA(prod.oldPrice)}</span>` : ""}
+                          <span class="text-[#6B7280]">COGS: ${formatDA(prod.costPrice)}</span>
+                        </div>
+                        <div class="space-y-1.5 pt-1.5">
+                          ${(prod.colors || [])
+                            .map((c) => {
+                              const szMap = (prod.stockByColorAndSize && prod.stockByColorAndSize[c.nameFr]) || {
+                                S: getVariantStock(prod, c.nameFr, "S"),
+                                M: getVariantStock(prod, c.nameFr, "M"),
+                                L: getVariantStock(prod, c.nameFr, "L"),
+                                XL: getVariantStock(prod, c.nameFr, "XL")
+                              };
+                              const cSub = Number(szMap.S || 0) + Number(szMap.M || 0) + Number(szMap.L || 0) + Number(szMap.XL || 0);
+                              return `
+                                <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+                                  <span class="inline-flex items-center gap-1 font-semibold px-1.5 py-0.5 bg-[#F5F4F0] border border-[#E5E5E5]">
+                                    <span class="w-2.5 h-2.5 rounded-full border border-[#D4D4D4]" style="background-color:${c.hex}"></span>
+                                    <span>${c.nameFr} (${cSub} pcs)</span>
+                                  </span>
+                                  ${["S", "M", "L", "XL"]
+                                    .map((sz) => {
+                                      const q = Number(szMap[sz] || 0);
+                                      return `<span class="px-1.5 py-0.5 border ${q > 0 ? "border-[#E5E5E5] bg-[#FAFAFA]" : "border-[#B91C1C]/40 text-[#B91C1C]"}">${sz}: <strong>${q}</strong></span>`;
+                                    })
+                                    .join("")}
+                                </div>
+                              `;
+                            })
+                            .join("")}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center justify-between md:justify-end gap-3 pt-3 md:pt-0 border-t md:border-t-0 border-[#E5E5E5]">
+                      <span class="px-3 py-1.5 text-xs font-bold ${
+                        totalStock > 0 ? "bg-[#F5F4F0] text-[#111111]" : "bg-[#B91C1C] text-white"
+                      }">
+                        ${totalStock} pièces
+                      </span>
+                      <button onclick="openProductFormModal('${prod.id}')" class="px-4 py-2 border border-[#111111] text-xs font-semibold uppercase tracking-wider hover:bg-[#111111] hover:text-white transition">
+                        ${t("editProdBtn")}
+                      </button>
+                      <button onclick="deleteProduct('${prod.id}')" aria-label="Delete" class="px-3 py-2 border border-[#E5E5E5] text-[#B91C1C] text-xs font-semibold hover:border-[#B91C1C] transition">
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    let modalImagesBuffer = [];
+
+    function handleLocalImageFiles(event) {
+      const files = Array.from(event.target.files || []);
+      files.forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          modalImagesBuffer.push(ev.target.result);
+          refreshModalPhotoThumbs();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function addPresetStudioImage(url) {
+      if (!url) return;
+      modalImagesBuffer.push(url);
+      refreshModalPhotoThumbs();
+    }
+
+    function refreshModalPhotoThumbs() {
+      const box = document.getElementById("modal-photo-thumbs");
+      if (!box) return;
+      box.innerHTML = modalImagesBuffer
+        .map(
+          (src, idx) => `
+          <div class="relative w-16 h-20 border border-[#E5E5E5] bg-[#F5F4F0]">
+            <img src="${src}" class="w-full h-full object-cover" />
+            <button type="button" onclick="modalImagesBuffer.splice(${idx},1); refreshModalPhotoThumbs();" class="absolute top-0 end-0 bg-[#111111] text-white text-[10px] px-1.5">✕</button>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    const PRESET_COLOR_SWATCHES = [
+      { nameFr: "Jet Black", nameAr: "أسود فاحم", hex: "#141414" },
+      { nameFr: "Off-White Ecru", nameAr: "أبيض إيكرو", hex: "#F2EFE9" },
+      { nameFr: "Navy Blue", nameAr: "أزرق كحلي", hex: "#1D2B44" },
+      { nameFr: "Forest Green", nameAr: "أخضر غابي", hex: "#2D4F3E" },
+      { nameFr: "Camel Tan", nameAr: "كاميل", hex: "#C19A6B" },
+      { nameFr: "Charcoal Grey", nameAr: "رمادي فحمي", hex: "#3A3D40" },
+      { nameFr: "Stone Beige", nameAr: "بيج حجري", hex: "#D6CFC2" },
+      { nameFr: "Burgundy Wine", nameAr: "عنابي داكن", hex: "#5E1E28" },
+      { nameFr: "Olive", nameAr: "زيتي", hex: "#4B5343" },
+      { nameFr: "Washed Indigo", nameAr: "نيلي مغسول", hex: "#263B54" }
+    ];
+
+    let modalColorRows = [];
+    let modalVariantMode = "portion_size";
+    let modalPortionOptions = ["Solo", "Menu + Frites & Boisson"];
+
+    const BISTRO_PRESET_OPTIONS = [
+      { nameFr: "Algérienne", nameAr: "صلصة جزائرية", hex: "#E05A2B" },
+      { nameFr: "Fromagère", nameAr: "صلصة الجبن", hex: "#F59E0B" },
+      { nameFr: "Barbecue", nameAr: "باربكيو", hex: "#5C2D16" },
+      { nameFr: "Biggy", nameAr: "بيجي", hex: "#D97706" },
+      { nameFr: "Coca-Cola", nameAr: "كوكا كولا", hex: "#B91C1C" },
+      { nameFr: "Eau Minérale", nameAr: "مياه معدنية", hex: "#0284C7" },
+      { nameFr: "Jus Frais", nameAr: "عصير طازج", hex: "#16A34A" },
+      { nameFr: "Standard", nameAr: "قياسي", hex: "#1A1817" }
+    ];
+
+    function getActiveModalPortions() {
+      if (modalVariantMode === "simple" || modalVariantMode === "sauce_or_drink") return ["Standard"];
+      return modalPortionOptions.length > 0 ? modalPortionOptions : ["Solo", "Menu + Frites & Boisson"];
+    }
+
+    function onVariantModeChange(mode) {
+      modalVariantMode = mode;
+      const wrap = document.getElementById("pf-portions-wrap");
+      if (wrap) {
+        wrap.style.display = (mode === "portion_size" || mode === "size_and_combo") ? "block" : "none";
+      }
+      if (mode === "portion_size" || mode === "simple") {
+        if (modalColorRows.length === 0) {
+          modalColorRows = [{ nameFr: "Standard", nameAr: "قياسي", hex: "#E05A2B", image: modalImagesBuffer[0] || "./images/hero-bistro.jpg", stockMap: { Standard: 20 } }];
+        }
+      }
+      renderColorBuilderRows();
+    }
+
+    function onPortionOptionsInput(val) {
+      modalPortionOptions = String(val || "").split(",").map((s) => s.trim()).filter(Boolean);
+      renderColorBuilderRows();
+    }
+
+    function renderColorBuilderRows() {
+      const container = document.getElementById("modal-color-builder-rows");
+      const totalEl = document.getElementById("modal-overall-stock-badge");
+      if (!container) return;
+      const portions = getActiveModalPortions();
+
+      let overall = 0;
+      container.innerHTML = modalColorRows
+        .map((row, idx) => {
+          if (!row.stockMap) row.stockMap = {};
+          const cSub = portions.reduce((sum, p) => sum + Number(row.stockMap[p] ?? 15), 0);
+          overall += cSub;
+          return `
+            <div class="border border-[#EAE4DC] bg-white rounded-xl p-3 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <input type="color" value="${row.hex || "#E05A2B"}" onchange="modalColorRows[${idx}].hex=this.value; renderColorBuilderRows();" class="w-7 h-7 border border-[#EAE4DC] p-0.5 bg-white rounded" />
+                  <input type="text" value="${row.nameFr}" onchange="modalColorRows[${idx}].nameFr=this.value;" placeholder="Sauce / Boisson / Standard" class="border border-[#EAE4DC] rounded-lg px-2 py-1 text-xs font-semibold w-40" />
+                  <span class="text-[11px] font-bold px-2 py-0.5 bg-[#FAF8F5] border border-[#EAE4DC] rounded-full">${cSub} disp.</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  ${modalColorRows.length > 1 ? `<button type="button" onclick="modalColorRows.splice(${idx},1); renderColorBuilderRows();" class="text-xs text-[#E05A2B] px-1.5 font-bold">✕</button>` : ""}
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                ${portions.map((sz) => {
+                  const val = Number(row.stockMap[sz] ?? 15);
+                  const safeSz = sz.replace(/'/g, "\\'");
+                  return `
+                    <div>
+                      <label class="block text-[10px] text-[#6B6560] truncate">${sz}</label>
+                      <input type="number" min="0" value="${val}" oninput="modalColorRows[${idx}].stockMap['${safeSz}']=Math.max(0, Number(this.value||0)); updateColorSubtotals();" class="w-full border border-[#EAE4DC] rounded-lg px-2 py-1 text-xs font-bold text-center" />
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      if (totalEl) totalEl.textContent = `Stock Total: ${overall} portions`;
+    }
+
+    function updateColorSubtotals() {
+      const totalEl = document.getElementById("modal-overall-stock-badge");
+      const portions = getActiveModalPortions();
+      if (totalEl) {
+        const overall = modalColorRows.reduce((s, r) => s + portions.reduce((ps, p) => ps + Number((r.stockMap && r.stockMap[p]) ?? 15), 0), 0);
+        totalEl.textContent = `Stock Total: ${overall} portions`;
+      }
+    }
+
+    function uploadColorPhoto(idx, event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        modalColorRows[idx].image = ev.target.result;
+        renderColorBuilderRows();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function togglePresetColorInModal(nameFr, nameAr, hex) {
+      const existingIdx = modalColorRows.findIndex((r) => r.nameFr.toLowerCase() === nameFr.toLowerCase());
+      if (existingIdx !== -1) {
+        if (modalColorRows.length > 1) modalColorRows.splice(existingIdx, 1);
+      } else {
+        const stockMap = {};
+        getActiveModalPortions().forEach((p) => { stockMap[p] = 15; });
+        modalColorRows.push({ nameFr, nameAr, hex, image: modalImagesBuffer[0] || "./images/hero-bistro.jpg", stockMap });
+      }
+      renderColorBuilderRows();
+    }
+
+    function addCustomColorToModal() {
+      const nameEl = document.getElementById("pf-custom-color-name");
+      const hexEl = document.getElementById("pf-custom-color-hex");
+      const name = (nameEl && nameEl.value.trim()) || "";
+      if (!name) return;
+      const stockMap = {};
+      getActiveModalPortions().forEach((p) => { stockMap[p] = 15; });
+      modalColorRows.push({ nameFr: name, nameAr: name, hex: (hexEl && hexEl.value) || "#E05A2B", image: modalImagesBuffer[0] || "./images/hero-bistro.jpg", stockMap });
+      nameEl.value = "";
+      renderColorBuilderRows();
+    }
+
+    function openProductFormModal(productId) {
+      const existing = productId ? normalizeAdminProduct(adminState.products.find((p) => p.id === productId)) : null;
+      modalImagesBuffer = existing && existing.images ? [...existing.images] : [STUDIO_PRESET_IMAGES[0].url];
+      modalVariantMode = (existing && existing.variantMode) || "portion_size";
+      modalPortionOptions = (existing && Array.isArray(existing.portionOptions) && existing.portionOptions.length > 0)
+        ? [...existing.portionOptions]
+        : ["Solo", "Menu + Frites & Boisson"];
+
+      const portions = getActiveModalPortions();
+      if (existing && existing.colors && existing.colors.length > 0) {
+        modalColorRows = existing.colors.map((c) => {
+          const stockMap = {};
+          portions.forEach((p) => {
+            stockMap[p] = getVariantStock(existing, c.nameFr, p);
+          });
+          return {
+            nameFr: c.nameFr,
+            nameAr: c.nameAr || c.nameFr,
+            hex: c.hex || "#E05A2B",
+            image: (existing.colorImages && existing.colorImages[c.nameFr]) || c.image || modalImagesBuffer[0],
+            stockMap
+          };
+        });
+      } else {
+        const stockMap = {};
+        portions.forEach((p) => { stockMap[p] = 20; });
+        modalColorRows = [{ nameFr: "Standard", nameAr: "قياسي", hex: "#E05A2B", image: modalImagesBuffer[0], stockMap }];
+      }
+
+      openModal(`
+        <form onsubmit="saveProductModal(event, '${productId || ""}')" class="space-y-4">
+          <div class="flex items-center justify-between border-b border-[#EAE4DC] pb-3">
+            <h3 class="text-sm font-extrabold uppercase tracking-widest text-[#1A1817]">${existing ? "Modifier le Plat" : "Ajouter un Plat"}</h3>
+            <button type="button" onclick="closeModal()" aria-label="Close" class="w-8 h-8 rounded-full border border-[#EAE4DC] flex items-center justify-center text-sm hover:border-[#E05A2B] transition">✕</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold uppercase mb-1">Nom du plat (FR) *</label>
+              <input id="pf-title-fr" type="text" required value="${existing ? existing.titleFr : ""}" placeholder="Ex: Double Smash Bistro Burger" class="w-full rounded-xl border border-[#EAE4DC] focus:border-[#E05A2B] px-3 py-2 text-xs focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold uppercase mb-1">Nom du plat (AR) *</label>
+              <input id="pf-title-ar" type="text" required value="${existing ? existing.titleAr : ""}" placeholder="دبل سماش برغر" class="w-full rounded-xl border border-[#EAE4DC] focus:border-[#E05A2B] px-3 py-2 text-xs focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold uppercase mb-1">Catégorie</label>
+              <select id="pf-category" class="w-full rounded-xl border border-[#EAE4DC] px-2.5 py-2 text-xs bg-white">
+                ${["Burgers", "Pizzas", "Tacos & Wraps", "Plats Bistro", "Salades", "Desserts", "Boissons & Café"]
+                  .map((c) => `<option value="${c}" ${existing && existing.category === c ? "selected" : ""}>${c}</option>`)
+                  .join("")}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold uppercase mb-1">Mode de Variantes</label>
+              <select id="pf-variant-mode" onchange="onVariantModeChange(this.value)" class="w-full rounded-xl border border-[#EAE4DC] px-2.5 py-2 text-xs bg-white font-semibold">
+                <option value="portion_size" ${modalVariantMode === "portion_size" ? "selected" : ""}>1. Portion / Taille (portion_size)</option>
+                <option value="sauce_or_drink" ${modalVariantMode === "sauce_or_drink" ? "selected" : ""}>2. Sauce / Boisson (sauce_or_drink)</option>
+                <option value="size_and_combo" ${modalVariantMode === "size_and_combo" ? "selected" : ""}>3. Taille + Sauce/Boisson (size_and_combo)</option>
+                <option value="simple" ${modalVariantMode === "simple" ? "selected" : ""}>4. Prix Unique (simple)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold uppercase mb-1">Badge</label>
+              <select id="pf-tag" class="w-full rounded-xl border border-[#EAE4DC] px-2.5 py-2 text-xs bg-white">
+                <option value="BESTSELLER" ${existing && existing.tag === "BESTSELLER" ? "selected" : ""}>BESTSELLER</option>
+                <option value="NEW" ${existing && existing.tag === "NEW" ? "selected" : ""}>NEW</option>
+                <option value="CHEF" ${existing && existing.tag === "CHEF" ? "selected" : ""}>CHEF</option>
+                <option value="FRESH" ${existing && existing.tag === "FRESH" ? "selected" : ""}>FRESH</option>
+                <option value="" ${existing && !existing.tag ? "selected" : ""}>Aucun</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="pf-portions-wrap" style="display: ${(modalVariantMode === "portion_size" || modalVariantMode === "size_and_combo") ? "block" : "none"};">
+            <label class="block text-[11px] font-semibold uppercase mb-1">Options de Portion / Taille (séparées par virgule)</label>
+            <input id="pf-portions-input" type="text" value="${modalPortionOptions.join(", ")}" oninput="onPortionOptionsInput(this.value)" placeholder="Solo, Menu + Frites & Boisson" class="w-full rounded-xl border border-[#EAE4DC] px-3 py-2 text-xs bg-white" />
+          </div>
+
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold uppercase mb-1">Prix de vente (DA) *</label>
+              <input id="pf-price" type="number" min="50" required value="${existing ? existing.price : 950}" class="w-full rounded-xl border border-[#EAE4DC] px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold uppercase mb-1">Ancien Prix (Optionnel)</label>
+              <input id="pf-old-price" type="number" value="${existing && existing.oldPrice ? existing.oldPrice : ""}" placeholder="Ex: 1200" class="w-full rounded-xl border border-[#EAE4DC] px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold uppercase mb-1">Coût unitaire (DA) *</label>
+              <input id="pf-cost" type="number" min="0" required value="${existing ? existing.costPrice : 450}" class="w-full rounded-xl border border-[#EAE4DC] px-3 py-2 text-xs" />
+            </div>
+          </div>
+
+          <div class="bg-[#FAF8F5] rounded-2xl border border-[#EAE4DC] p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-[11px] font-bold uppercase tracking-wider">Sauces / Boissons &amp; Stock Portions</div>
+              <span id="modal-overall-stock-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#1A1817] text-white">Stock Total: 0</span>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              ${BISTRO_PRESET_OPTIONS.map((sw) => `
+                <button type="button" onclick="togglePresetColorInModal('${sw.nameFr}', '${sw.nameAr}', '${sw.hex}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold border border-[#EAE4DC] bg-white hover:border-[#E05A2B]">
+                  <span class="w-2.5 h-2.5 rounded-full" style="background-color:${sw.hex}"></span>
+                  <span>${sw.nameFr}</span>
+                </button>
+              `).join("")}
+            </div>
+
+            <div class="flex items-center gap-2">
+              <input id="pf-custom-color-hex" type="color" value="#E05A2B" class="w-8 h-8 border border-[#EAE4DC] bg-white p-0.5 rounded" />
+              <input id="pf-custom-color-name" type="text" placeholder="Ajouter sauce / boisson..." class="flex-1 rounded-xl border border-[#EAE4DC] bg-white px-2.5 py-1.5 text-xs" />
+              <button type="button" onclick="addCustomColorToModal()" class="px-3 py-1.5 rounded-full border border-[#1A1817] bg-white text-[10px] font-bold uppercase hover:bg-[#1A1817] hover:text-white transition">+ Ajouter</button>
+            </div>
+
+            <div id="modal-color-builder-rows" class="space-y-2.5"></div>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block text-[11px] font-semibold uppercase">Photos du Plat</label>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="file" accept="image/*" multiple onchange="handleLocalImageFiles(event)" class="text-xs" />
+              <select onchange="addPresetStudioImage(this.value); this.value='';" class="rounded-xl border border-[#EAE4DC] px-2.5 py-1.5 text-xs bg-white">
+                <option value="">+ Photo Bistro Preset...</option>
+                ${STUDIO_PRESET_IMAGES.map((pr) => `<option value="${pr.url}">${pr.label}</option>`).join("")}
+              </select>
+            </div>
+            <div id="modal-photo-thumbs" class="flex flex-wrap gap-2 pt-1"></div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold uppercase mb-1">Description (FR)</label>
+              <textarea id="pf-desc-fr" rows="2" class="w-full rounded-xl border border-[#EAE4DC] px-3 py-2 text-xs">${existing ? existing.descFr : ""}</textarea>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold uppercase mb-1">Description (AR)</label>
+              <textarea id="pf-desc-ar" rows="2" class="w-full rounded-xl border border-[#EAE4DC] px-3 py-2 text-xs">${existing ? existing.descAr : ""}</textarea>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-3.5 rounded-full bg-black text-white text-xs font-extrabold uppercase tracking-widest hover:bg-[#c94b20] transition">
+            Enregistrer sur BISTRO EXPRESS
+          </button>
+        </form>
+      `);
+      refreshModalPhotoThumbs();
+      renderColorBuilderRows();
+    }
+
+    function saveProductModal(e, productId) {
+      e.preventDefault();
+      const titleFr = document.getElementById("pf-title-fr").value.trim();
+      const titleAr = document.getElementById("pf-title-ar").value.trim();
+      const category = document.getElementById("pf-category").value;
+      const variantMode = document.getElementById("pf-variant-mode").value;
+      const tag = document.getElementById("pf-tag").value;
+      const price = Number(document.getElementById("pf-price").value);
+      const oldPriceRaw = document.getElementById("pf-old-price").value;
+      const oldPrice = oldPriceRaw ? Number(oldPriceRaw) : null;
+      const costPrice = Number(document.getElementById("pf-cost").value);
+      const descFr = document.getElementById("pf-desc-fr").value.trim();
+      const descAr = document.getElementById("pf-desc-ar").value.trim() || descFr;
+      const portionOptions = (variantMode === "simple" || variantMode === "sauce_or_drink")
+        ? ["Standard"]
+        : getActiveModalPortions();
+
+      const colorsArr = modalColorRows.map((r) => ({
+        nameFr: r.nameFr.trim() || "Standard",
+        nameAr: (r.nameAr || r.nameFr).trim(),
+        hex: r.hex || "#E05A2B",
+        image: r.image || modalImagesBuffer[0] || STUDIO_PRESET_IMAGES[0].url
+      }));
+
+      const colorImages = {};
+      const variants = {};
+      const colorImgsList = [];
+
+      modalColorRows.forEach((r) => {
+        const cName = r.nameFr.trim() || "Standard";
+        const cImg = r.image || modalImagesBuffer[0] || STUDIO_PRESET_IMAGES[0].url;
+        colorImages[cName] = cImg;
+        if (!colorImgsList.includes(cImg)) colorImgsList.push(cImg);
+        portionOptions.forEach((p) => {
+          variants[`${cName}|${p}`] = Number((r.stockMap && r.stockMap[p]) ?? 15);
+        });
+      });
+
+      const finalImages = Array.from(new Set([...modalImagesBuffer, ...colorImgsList])).filter(Boolean);
+      pushUndoSnapshot(productId ? `Modification ${titleFr}` : `Ajout ${titleFr}`);
+
+      if (productId) {
+        const prod = adminState.products.find((p) => p.id === productId);
+        if (prod) {
+          prod.titleFr = titleFr;
+          prod.titleAr = titleAr;
+          prod.category = category;
+          prod.variantMode = variantMode;
+          prod.portionOptions = portionOptions;
+          prod.tag = tag;
+          prod.price = price;
+          prod.oldPrice = oldPrice;
+          prod.costPrice = costPrice;
+          prod.images = finalImages;
+          prod.colorImages = colorImages;
+          prod.descFr = descFr;
+          prod.descAr = descAr;
+          prod.colors = colorsArr;
+          prod.variants = variants;
+        }
+      } else {
+        adminState.products.unshift({
+          id: "be-" + Date.now(),
+          titleFr,
+          titleAr,
+          category,
+          variantMode,
+          portionOptions,
+          tag,
+          costPrice,
+          price,
+          oldPrice,
+          images: finalImages,
+          colorImages,
+          colors: colorsArr,
+          variants,
+          descFr,
+          descAr,
+          detailsFr: "• Ingrédients frais du jour\n• Préparé à la commande",
+          detailsAr: "• مكونات طازجة يومياً\n• يُحضّر عند الطلب"
+        });
+      }
+
+      writeStorage(KEYS.PRODUCTS, adminState.products);
+      syncAdminShell();
+      closeModal();
+      showToast("Menu synchronisé avec BISTRO EXPRESS !", false, true);
+      renderAdminViewport();
+    }
+
+    function deleteProduct(productId) {
+      const idx = adminState.products.findIndex((p) => p.id === productId);
+      if (idx === -1) return;
+      const prod = adminState.products[idx];
+      pushUndoSnapshot(`Suppression ${prod.titleFr}`);
+      adminState.products.splice(idx, 1);
+      writeStorage(KEYS.PRODUCTS, adminState.products);
+      syncAdminShell();
+      renderAdminViewport();
+      showToast(`Produit "${prod.titleFr}" supprimé`, true, true);
+    }
+
+    /*************************************************************************
+     * 9. SCREEN 5: OUT OF STOCK PRODUCTS (+ Add Pieces Restock)
+     *************************************************************************/
+    function renderOutOfStockView() {
+      const zeroStockProducts = adminState.products.filter((p) => getProductTotalStock(p) === 0);
+
+      return `
+        <div class="animate-view max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+          <div class="flex items-center justify-between border-b border-[#E5E5E5] pb-4">
+            <div>
+              <h1 class="text-lg font-bold uppercase tracking-widest">${t("tabOutOfStock")} (${zeroStockProducts.length})</h1>
+              <p class="text-xs text-[#6B7280] mt-0.5">Articles à 0 pièce affichant "SOLD OUT" sur App 1</p>
+            </div>
+            <button type="button" onclick="setActiveTab('hub')" aria-label="Close" class="w-9 h-9 border border-[#E5E5E5] flex items-center justify-center text-sm hover:border-[#111111] transition">✕</button>
+          </div>
+
+          ${
+            zeroStockProducts.length === 0
+              ? `<div class="border border-[#E5E5E5] p-14 text-center text-xs text-[#6B7280]">
+                  Aucun produit en rupture totale de stock.
+                </div>`
+              : `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  ${zeroStockProducts
+                    .map((prod) => {
+                      return `
+                        <div class="border border-[#E5E5E5] p-5 flex flex-col justify-between gap-4">
+                          <div class="flex items-center gap-4">
+                            <img src="${prod.images[0]}" class="w-16 h-20 object-cover bg-[#F5F4F0]" />
+                            <div>
+                              <span class="text-[10px] font-bold uppercase px-2 py-0.5 bg-[#B91C1C] text-white">0 PIÈCES • SOLD OUT</span>
+                              <h3 class="text-sm font-bold mt-1.5">${prod.titleFr}</h3>
+                              <div class="text-xs text-[#6B7280]">${formatDA(prod.price)}</div>
+                            </div>
+                          </div>
+
+                          <div class="space-y-3 pt-3 border-t border-[#E5E5E5]">
+                            ${(prod.colors || [])
+                              .map((c, cIdx) => {
+                                const cImg = (prod.colorImages && prod.colorImages[c.nameFr]) || c.image || prod.images[0];
+                                return `
+                                  <div class="bg-[#FAFAFA] border border-[#E5E5E5] p-3 space-y-2">
+                                    <div class="flex items-center justify-between">
+                                      <div class="flex items-center gap-2 text-xs font-semibold">
+                                        <img src="${cImg}" class="w-6 h-8 object-cover bg-[#F5F4F0]" />
+                                        <span class="w-3 h-3 rounded-full border border-[#D4D4D4]" style="background-color:${c.hex}"></span>
+                                        <span>${c.nameFr}</span>
+                                      </div>
+                                      <button type="button" onclick="restockProductVariants('${prod.id}', ${cIdx})" class="px-3 py-1 bg-[#111111] text-white text-[10px] font-bold uppercase tracking-wider hover:opacity-90">
+                                        + Restock ${c.nameFr}
+                                      </button>
+                                    </div>
+                                    <div class="grid grid-cols-4 gap-2">
+                                      <div><label class="text-[10px]">+ S</label><input id="rst-s-${prod.id}-${cIdx}" type="number" min="0" value="3" class="w-full border border-[#E5E5E5] bg-white px-2 py-1 text-xs font-bold text-center" /></div>
+                                      <div><label class="text-[10px]">+ M</label><input id="rst-m-${prod.id}-${cIdx}" type="number" min="0" value="4" class="w-full border border-[#E5E5E5] bg-white px-2 py-1 text-xs font-bold text-center" /></div>
+                                      <div><label class="text-[10px]">+ L</label><input id="rst-l-${prod.id}-${cIdx}" type="number" min="0" value="4" class="w-full border border-[#E5E5E5] bg-white px-2 py-1 text-xs font-bold text-center" /></div>
+                                      <div><label class="text-[10px]">+ XL</label><input id="rst-xl-${prod.id}-${cIdx}" type="number" min="0" value="2" class="w-full border border-[#E5E5E5] bg-white px-2 py-1 text-xs font-bold text-center" /></div>
+                                    </div>
+                                  </div>
+                                `;
+                              })
+                              .join("")}
+                          </div>
+                        </div>
+                      `;
+                    })
+                    .join("")}
+                </div>`
+          }
+        </div>
+      `;
+    }
+
+    function restockProductVariants(prodId, colorIdx = 0) {
+      const prod = adminState.products.find((p) => p.id === prodId);
+      if (!prod) return;
+      const colorObj = (prod.colors && prod.colors[colorIdx]) || prod.colors[0];
+      const cName = colorObj.nameFr;
+      pushUndoSnapshot(`Réassort ${prod.titleFr} (${cName})`);
+      const addS = Number((document.getElementById(`rst-s-${prodId}-${colorIdx}`) || {}).value || 0);
+      const addM = Number((document.getElementById(`rst-m-${prodId}-${colorIdx}`) || {}).value || 0);
+      const addL = Number((document.getElementById(`rst-l-${prodId}-${colorIdx}`) || {}).value || 0);
+      const addXL = Number((document.getElementById(`rst-xl-${prodId}-${colorIdx}`) || {}).value || 0);
+
+      if (!prod.stockByColorAndSize) prod.stockByColorAndSize = {};
+      if (!prod.stockByColorAndSize[cName]) prod.stockByColorAndSize[cName] = { S: 0, M: 0, L: 0, XL: 0 };
+
+      prod.variants[`${cName}|S`] = (prod.variants[`${cName}|S`] || 0) + addS;
+      prod.variants[`${cName}|M`] = (prod.variants[`${cName}|M`] || 0) + addM;
+      prod.variants[`${cName}|L`] = (prod.variants[`${cName}|L`] || 0) + addL;
+      prod.variants[`${cName}|XL`] = (prod.variants[`${cName}|XL`] || 0) + addXL;
+
+      prod.stockByColorAndSize[cName].S = prod.variants[`${cName}|S`];
+      prod.stockByColorAndSize[cName].M = prod.variants[`${cName}|M`];
+      prod.stockByColorAndSize[cName].L = prod.variants[`${cName}|L`];
+      prod.stockByColorAndSize[cName].XL = prod.variants[`${cName}|XL`];
+
+      writeStorage(KEYS.PRODUCTS, adminState.products);
+      syncAdminShell();
+      showToast(`Stock réapprovisionné pour ${prod.titleFr} (${cName}) !`, false, true);
+      renderAdminViewport();
+    }
+
+    /*************************************************************************
+     * 10. SCREEN 6: OWNER SETTINGS (WhatsApp, Phone, 6-Digit PIN, Delivery Fees)
+     *************************************************************************/
+    function renderSettingsView() {
+      const s = adminState.settings;
+      return `
+        <div class="animate-view max-w-xl mx-auto px-4 sm:px-6 py-8">
+          <form onsubmit="saveOwnerSettings(event)" class="border border-[#E5E5E5] p-6 sm:p-8 space-y-5">
+            <div class="flex items-center justify-between border-b border-[#E5E5E5] pb-3">
+              <div>
+                <h1 class="text-base font-bold uppercase tracking-widest">${t("tabSettings")}</h1>
+                <p class="text-xs text-[#6B7280] mt-1">Ces paramètres mettent à jour App 1 Storefront immédiatement.</p>
+              </div>
+              <button type="button" onclick="setActiveTab('hub')" aria-label="Close" class="w-9 h-9 border border-[#E5E5E5] flex items-center justify-center text-sm hover:border-[#111111] transition">✕</button>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold uppercase mb-1">Store Brand Name</label>
+              <input id="cfg-brand" type="text" required value="${s.brandName}" class="w-full border border-[#E5E5E5] focus:border-[#111111] px-3.5 py-2.5 text-xs focus:outline-none" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold uppercase mb-1">WhatsApp Orders Number (213...)</label>
+                <input id="cfg-wa" type="text" required value="${s.whatsappNumber || ''}" class="w-full border border-[#E5E5E5] focus:border-[#111111] px-3.5 py-2.5 text-xs focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold uppercase mb-1">Customer Service WhatsApp (supportPhone)</label>
+                <input id="cfg-support-phone" type="text" required value="${s.supportPhone || s.whatsappNumber || ''}" class="w-full border border-[#E5E5E5] focus:border-[#111111] px-3.5 py-2.5 text-xs focus:outline-none" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold uppercase mb-1">Customer Support Phone (Display)</label>
+              <input id="cfg-phone" type="text" required value="${s.contactPhone || ''}" class="w-full border border-[#E5E5E5] focus:border-[#111111] px-3.5 py-2.5 text-xs focus:outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold uppercase mb-1">6-Digit Owner PIN</label>
+              <input id="cfg-pin" type="text" pattern="[0-9]{6}" maxlength="6" required value="${s.adminPin}" class="w-full border border-[#E5E5E5] focus:border-[#111111] px-3.5 py-2.5 text-xs font-mono tracking-[0.3em] focus:outline-none" />
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold uppercase mb-1">Base Stop Desk (DA)</label>
+                <input id="cfg-desk" type="number" min="0" required value="${s.stopDeskBaseFee}" class="w-full border border-[#E5E5E5] px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold uppercase mb-1">Base Home (DA)</label>
+                <input id="cfg-home" type="number" min="0" required value="${s.homeDeliveryBaseFee}" class="w-full border border-[#E5E5E5] px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold uppercase mb-1">Return Penalty (DA)</label>
+                <input id="cfg-penalty" type="number" min="0" required value="${s.returnPenaltyCost}" class="w-full border border-[#E5E5E5] px-3 py-2 text-xs" />
+              </div>
+            </div>
+
+            <button type="submit" class="w-full py-3.5 bg-[#111111] text-white text-xs font-bold uppercase tracking-widest hover:opacity-90 transition">
+              ${t("saveSettingsBtn")}
+            </button>
+          </form>
+        </div>
+      `;
+    }
+
+    function saveOwnerSettings(e) {
+      e.preventDefault();
+      adminState.settings = {
+        brandName: document.getElementById("cfg-brand").value.trim() || "BISTRO EXPRESS",
+        whatsappNumber: document.getElementById("cfg-wa").value.trim(),
+        supportPhone: document.getElementById("cfg-support-phone").value.trim(),
+        contactPhone: document.getElementById("cfg-phone").value.trim(),
+        adminPin: document.getElementById("cfg-pin").value.trim(),
+        stopDeskBaseFee: Number(document.getElementById("cfg-desk").value),
+        homeDeliveryBaseFee: Number(document.getElementById("cfg-home").value),
+        returnPenaltyCost: Number(document.getElementById("cfg-penalty").value)
+      };
+      writeStorage(KEYS.SETTINGS, adminState.settings);
+      syncAdminShell();
+      showToast("Paramètres sauvegardés & synchronisés avec App 1 !");
+    }
+
+    /*************************************************************************
+     * 10B. PROMO CODES MANAGER (stores/bistro_express/promo_codes/)
+     *************************************************************************/
+    function renderPromoCodesView() {
+      const entries = Object.values(adminState.promoCodes || {});
+      return `
+        <div class="animate-view max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+          <div class="flex items-center justify-between border-b border-[#E5E5E5] pb-4">
+            <div>
+              <h1 class="text-lg font-bold uppercase tracking-widest">PROMO CODES (${entries.length})</h1>
+              <p class="text-xs text-[#6B7280] mt-0.5">Créez et gérez vos codes promotionnels synchronisés en temps réel.</p>
+            </div>
+            <button type="button" onclick="setActiveTab('hub')" aria-label="Close" class="w-9 h-9 border border-[#E5E5E5] flex items-center justify-center text-sm hover:border-[#111111] transition">✕</button>
+          </div>
+
+          <form onsubmit="event.preventDefault(); createPromoCode();" class="bg-[#FAFAFA] border border-[#E5E5E5] p-5 space-y-4">
+            <h2 class="text-xs font-bold uppercase tracking-widest">Nouveau Code Promo</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1">Code (ex: CODE10)</label>
+                <input id="promo-new-code" type="text" required placeholder="CODE10" class="w-full bg-white border border-[#E5E5E5] focus:border-[#111111] px-3 py-2 text-xs uppercase font-bold focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1">Type</label>
+                <select id="promo-new-type" class="w-full bg-white border border-[#E5E5E5] focus:border-[#111111] px-3 py-2 text-xs focus:outline-none">
+                  <option value="percent">Pourcentage (%)</option>
+                  <option value="fixed">Montant fixe (DA)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1">Valeur (% ou DA)</label>
+                <input id="promo-new-value" type="number" min="1" required placeholder="10" class="w-full bg-white border border-[#E5E5E5] focus:border-[#111111] px-3 py-2 text-xs focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1">Min. Commande (DA)</label>
+                <input id="promo-new-min" type="number" min="0" value="0" class="w-full bg-white border border-[#E5E5E5] focus:border-[#111111] px-3 py-2 text-xs focus:outline-none" />
+              </div>
+            </div>
+            <button type="submit" class="px-6 py-2.5 bg-[#111111] text-white text-xs font-bold uppercase tracking-widest hover:opacity-90 transition">
+              + Créer Code Promo
+            </button>
+          </form>
+
+          <div class="divide-y divide-[#E5E5E5] border border-[#E5E5E5]">
+            ${
+              entries.length === 0
+                ? `<div class="p-10 text-center text-xs text-[#6B7280]">Aucun code promo créé.</div>`
+                : entries
+                    .map(
+                      (pc) => `
+                  <div class="p-4 flex flex-wrap items-center justify-between gap-3 bg-white">
+                    <div class="space-y-1">
+                      <div class="flex items-center gap-2">
+                        <span class="px-2.5 py-0.5 bg-[#111111] text-white text-xs font-bold tracking-wider">${pc.code}</span>
+                        <span class="text-xs font-semibold">${pc.discountType === "percent" ? `-${pc.discountValue}%` : `-${formatDA(pc.discountValue)}`}</span>
+                        <span class="text-[11px] px-2 py-0.5 border ${pc.active !== false ? "border-[#111111] text-[#111111]" : "border-[#E5E5E5] text-[#9CA3AF]"}">
+                          ${pc.active !== false ? "ACTIF" : "INACTIF"}
+                        </span>
+                      </div>
+                      <div class="text-[11px] text-[#6B7280]">
+                        Min: ${formatDA(pc.minOrder || 0)} • Utilisations: <strong>${Number(pc.usedCount || 0)}</strong>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <button type="button" onclick="togglePromoCode('${pc.code}')" class="px-3 py-1.5 border border-[#111111] text-xs font-semibold uppercase hover:bg-[#111111] hover:text-white transition">
+                        ${pc.active !== false ? "Désactiver" : "Activer"}
+                      </button>
+                      <button type="button" onclick="deletePromoCode('${pc.code}')" class="px-3 py-1.5 border border-[#E5E5E5] text-[#B91C1C] hover:border-[#B91C1C] text-xs font-semibold uppercase transition">
+                        Supprimer
+                      </button>
+                    </div>
+                  </div>
+                `
+                    )
+                    .join("")
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    function createPromoCode() {
+      const codeEl = document.getElementById("promo-new-code");
+      const typeEl = document.getElementById("promo-new-type");
+      const valEl = document.getElementById("promo-new-value");
+      const minEl = document.getElementById("promo-new-min");
+      const code = String(codeEl.value || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+      const discountValue = Number(valEl.value || 0);
+      if (!code || discountValue <= 0) {
+        showToast("Code ou valeur invalide", true);
+        return;
+      }
+      if (!adminState.promoCodes) adminState.promoCodes = {};
+      adminState.promoCodes[code] = {
+        code,
+        discountType: typeEl.value,
+        discountValue,
+        minOrder: Math.max(0, Number(minEl.value || 0)),
+        active: true,
+        usedCount: 0
+      };
+      writeStorage(KEYS.PROMO_CODES, adminState.promoCodes);
+      syncAdminShell();
+      renderAdminViewport();
+      showToast(`Code ${code} créé !`);
+    }
+
+    function togglePromoCode(code) {
+      if (!adminState.promoCodes || !adminState.promoCodes[code]) return;
+      adminState.promoCodes[code].active = !(adminState.promoCodes[code].active !== false);
+      writeStorage(KEYS.PROMO_CODES, adminState.promoCodes);
+      renderAdminViewport();
+    }
+
+    function deletePromoCode(code) {
+      if (!adminState.promoCodes || !adminState.promoCodes[code]) return;
+      delete adminState.promoCodes[code];
+      writeStorage(KEYS.PROMO_CODES, adminState.promoCodes);
+      syncAdminShell();
+      renderAdminViewport();
+      showToast(`Code ${code} supprimé`);
+    }
+
+    /*************************************************************************
+     * 11. MAIN VIEWPORT ROUTER & INITIALIZATION
+     *************************************************************************/
+    function renderAdminViewport() {
+      const vp = document.getElementById("admin-viewport");
+      if (!adminState.unlocked) {
+        vp.innerHTML = renderPinLockScreen();
+        return;
+      }
+
+      switch (adminState.activeTab) {
+        case "commandeListe":
+          vp.innerHTML = renderCommandeListe();
+          break;
+        case "buyInventory":
+          vp.innerHTML = renderBuyInventory();
+          break;
+        case "productInventory":
+          vp.innerHTML = renderProductInventory();
+          break;
+        case "outOfStock":
+          vp.innerHTML = renderOutOfStockView();
+          break;
+        case "promoCodes":
+          vp.innerHTML = renderPromoCodesView();
+          break;
+        case "settings":
+          vp.innerHTML = renderSettingsView();
+          break;
+        default:
+          vp.innerHTML = renderAdminHub();
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      syncAdminShell();
+      renderAdminViewport();
+    });
+  </script>
+</body>
+</html>

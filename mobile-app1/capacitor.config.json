@@ -1,0 +1,6 @@
+{
+    "appId":  "com.nexus.bistroexpress",
+    "appName":  "BISTRO EXPRESS",
+    "webDir":  "www",
+    "bundledWebRuntime":  false
+}
